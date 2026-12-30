@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>NOX CARS</title>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
+</script>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#05070a;font-family:"Segoe UI",Tahoma,"Noto Sans Arabic","Arial",sans-serif;color:#eef1f5;user-select:none}
+  #gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
+  .screen{position:fixed;inset:0;display:none;pointer-events:none}
+  .screen.show{display:flex}
+  .panel{pointer-events:auto;background:rgba(8,11,16,.82);border:1px solid rgba(212,175,55,.35);border-radius:14px;padding:22px;backdrop-filter:blur(8px);box-shadow:0 12px 40px rgba(0,0,0,.55)}
+  #menu{align-items:center;justify-content:center}
+  #menu .panel{width:min(420px,88vw);text-align:center}
+  h1{margin:0 0 4px;font-size:44px;letter-spacing:3px;color:#d4af37}
+  .sub{color:#9aa4b2;font-size:14px;margin:0 0 18px}
+  .btn{display:block;width:100%;margin:10px 0;padding:12px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.06);color:#eef1f5;font-size:16px;cursor:pointer;font-family:inherit}
+  .btn:hover{background:rgba(212,175,55,.16);border-color:#d4af37}
+  .btn.primary{background:#d4af37;color:#111;border-color:#d4af37;font-weight:700}
+  .btn.primary:hover{background:#e6c04a}
+  .btn.small{display:inline-block;width:auto;margin:4px 0;padding:8px 12px;font-size:14px}
+  #showroom{pointer-events:none}
+  #showroom .side{pointer-events:auto;position:absolute;top:0;bottom:0;inset-inline-start:0;width:310px;overflow:auto;background:rgba(8,11,16,.86);border-inline-end:1px solid rgba(212,175,55,.3);padding:18px;box-sizing:border-box}
+  #showroom h2{margin:0 0 12px;color:#d4af37;font-size:22px}
+  .carbtn{display:block;width:100%;text-align:start;margin:6px 0;padding:10px 12px;border-radius:10px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.04);color:#eef1f5;cursor:pointer;font-family:inherit}
+  .carbtn small{display:block;color:#8e98a7;font-size:12px;margin-top:2px}
+  .carbtn.on{border-color:#d4af37;background:rgba(212,175,55,.14)}
+  .swatches{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+  .sw{width:30px;height:30px;border-radius:50%;border:2px solid rgba(255,255,255,.25);cursor:pointer}
+  .sw.on{border-color:#d4af37;box-shadow:0 0 0 2px #000 inset}
+  .spec{margin:8px 0;font-size:13px;color:#c8d0da}
+  .bar{height:6px;background:rgba(255,255,255,.1);border-radius:4px;overflow:hidden;margin-top:3px}
+  .bar i{display:block;height:100%;background:linear-gradient(90deg,#8a6d1c,#d4af37)}
+  #showroom .hint{position:absolute;bottom:18px;inset-inline-end:24px;color:#9aa4b2;font-size:13px;background:rgba(0,0,0,.4);padding:6px 10px;border-radius:8px}
+  #settings{align-items:center;justify-content:center}
+  #settings .panel{width:min(640px,92vw);max-height:90vh;overflow:auto}
+  .tabs{display:flex;gap:8px;margin-bottom:14px}
+  .tab{flex:1;padding:9px;border-radius:8px;border:1px solid rgba(255,255,255,.14);background:transparent;color:#eef1f5;cursor:pointer;font-family:inherit}
+  .tab.on{background:#d4af37;color:#111;border-color:#d4af37;font-weight:700}
+  .row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;font-size:15px}
+  .row input[type=range]{flex:1;max-width:260px}
+  select{background:#11151c;color:#eef1f5;border:1px solid rgba(255,255,255,.2);border-radius:8px;padding:6px 8px;font-family:inherit;font-size:14px}
+  table.keys{width:100%;border-collapse:collapse;font-size:14px;margin-top:8px}
+  table.keys td{padding:6px 4px;border-bottom:1px solid rgba(255,255,255,.08)}
+  table.keys td:first-child{color:#d4af37;width:40%;font-family:Consolas,monospace;direction:ltr;text-align:start}
+  #pause{align-items:center;justify-content:center}
+  #pause .panel{width:min(360px,88vw);text-align:center}
+  #hud{position:fixed;inset:0;pointer-events:none;display:none}
+  #hud.show{display:block}
+  .hudbox{position:absolute;background:rgba(6,9,13,.7);border:1px solid rgba(212,175,55,.3);border-radius:12px;padding:10px 14px}
+  #speedBox{bottom:22px;inset-inline-start:22px;min-width:200px}
+  #spd{font-size:54px;font-weight:800;line-height:1;color:#fff;font-variant-numeric:tabular-nums}
+  #spdUnit{font-size:14px;color:#9aa4b2;margin-inline-start:6px}
+  #gear{font-size:22px;color:#d4af37;margin-top:4px}
+  #rpmWrap{height:8px;background:rgba(255,255,255,.12);border-radius:4px;overflow:hidden;margin-top:8px}
+  #rpmBar{height:100%;width:0;background:linear-gradient(90deg,#2ecc71,#f1c40f 70%,#e74c3c)}
+  #rpmTxt{font-size:12px;color:#9aa4b2;margin-top:4px;font-variant-numeric:tabular-nums}
+  #infoBox{top:18px;inset-inline-end:18px;font-size:13px;line-height:1.7;text-align:end}
+  #ctrlHint{bottom:22px;inset-inline-end:22px;font-size:12px;color:#9aa4b2;background:rgba(6,9,13,.6);padding:8px 12px;border-radius:10px;direction:rtl}
+  #fps{top:18px;inset-inline-start:18px;font-size:12px;color:#9aa4b2;font-variant-numeric:tabular-nums}
+  #loading{align-items:center;justify-content:center;flex-direction:column;background:#05070a;pointer-events:auto}
+  #loading.show{display:flex}
+  #loading .t{font-size:40px;color:#d4af37;letter-spacing:4px}
+  #loading .s{color:#8e98a7;margin-top:8px}
+  #err{position:fixed;inset:auto 0 12px 0;text-align:center;color:#ff7b7b;font-size:13px;pointer-events:none}
+</style>
+</head>
+<body>
+<canvas id="gl"></canvas>
+
+<div id="loading" class="screen show">
+  <div class="t">NOX CARS</div>
+  <div class="s">جاري تحميل المشهد…</div>
+</div>
+
+<div id="menu" class="screen">
+  <div class="panel">
+    <h1>NOX CARS</h1>
+    <p class="sub">محاكي قيادة في العالم المفتوح · الرياض والصحراء السعودية</p>
+    <button class="btn primary" data-act="select">دخول العالم المفتوح</button>
+    <button class="btn" data-act="showroom">معرض السيارات</button>
+    <button class="btn" data-act="settings">الإعدادات</button>
+  </div>
+</div>
+
+<div id="showroom" class="screen">
+  <aside class="side">
+    <h2 id="shTitle">معرض السيارات</h2>
+    <div id="carList"></div>
+    <div class="swatches" id="swatches"></div>
+    <div id="specs"></div>
+    <button class="btn" id="btnDoors">فتح / إغلاق الأبواب</button>
+    <button class="btn primary" id="btnDrive">قيادة هذه السيارة</button>
+    <button class="btn" data-act="back">رجوع</button>
+  </aside>
+  <div class="hint">اسحب للدوران · عجلة الفأرة للتقريب</div>
+</div>
+
+<div id="settings" class="screen">
+  <div class="panel">
+    <div class="tabs">
+      <button class="tab on" data-tab="gfx">الجرافيكس</button>
+      <button class="tab" data-tab="snd">الصوت</button>
+      <button class="tab" data-tab="ctl">التحكم</button>
+    </div>
+
+    <div data-pane="gfx">
+      <div class="row">جودة الرسوميات
+        <select id="qSel">
+          <option value="low">منخفضة</option>
+          <option value="medium">متوسطة</option>
+          <option value="high" selected>عالية</option>
+          <option value="ultra">فائقة</option>
+        </select>
+      </div>
+      <div class="row">الطقس (داخل العالم)
+        <select id="wSel">
+          <option value="clear">صافٍ</option>
+          <option value="cloudy">غائم</option>
+          <option value="rain">مطر</option>
+          <option value="fog">ضباب</option>
+        </select>
+      </div>
+      <div class="row">وقت اليوم
+        <select id="tSel">
+          <option value="auto">تلقائي (دورة يوم كاملة)</option>
+          <option value="manual">يدوي</option>
+        </select>
+      </div>
+      <div class="row">الساعة <input type="range" id="hourR" min="0" max="24" step="0.25" value="10"><span id="hourTxt">10:00</span></div>
+      <div class="row">مسافة الرؤية <input type="range" id="visR" min="0.5" max="2" step="0.05" value="1"><span id="visTxt">1.00×</span></div>
+      <div class="row">عرض عداد الإطارات <input type="checkbox" id="fpsC"></div>
+      <p class="sub">الجودة تطبق فوراً: دقة العرض وخريطة الظلال وفلترة الملمس. الانعكاسات تأتي من بيئة السماء الحية.</p>
+    </div>
+
+    <div data-pane="snd" hidden>
+      <div class="row">مستوى الصوت العام <input type="range" id="masterR" min="0" max="1" step="0.01" value="0.8"></div>
+      <div class="row">صوت المحرك <input type="range" id="engR" min="0" max="1" step="0.01" value="0.8"></div>
+      <div class="row">تأثيرات (الإطارات، الرياح، الاصطدام) <input type="range" id="fxR" min="0" max="1" step="0.01" value="0.6"></div>
+      <p class="sub">الصوت يبدأ بعد أول نقرة أو ضغطة مفتاح في الصفحة.</p>
+    </div>
+
+    <div data-pane="ctl" hidden>
+      <div class="row">حساسية التوجيه <input type="range" id="steerR" min="0.4" max="2" step="0.05" value="1"><span id="steerTxt">1.00</span></div>
+      <div class="row">سرعة تدوير الكاميرا بالفأرة <input type="range" id="orbR" min="0.3" max="2.5" step="0.05" value="1"><span id="orbTxt">1.00</span></div>
+      <table class="keys">
+        <tr><td>W / ↑</td><td>دواسة الوقود</td></tr>
+        <tr><td>S / ↓</td><td>الفرامل، وتتحول إلى رجوع عند السكون</td></tr>
+        <tr><td>A / ←  ·  D / →</td><td>التوجيه يساراً ويميناً</td></tr>
+        <tr><td>Space</td><td>فرامل اليد</td></tr>
+        <tr><td>C</td><td>تبديل زاوية الكاميرا (خارجية، بعيدة، من الغطاء، داخلية)</td></tr>
+        <tr><td>Q / E · سحب الفأرة</td><td>تدوير الكاميرا حول السيارة</td></tr>
+        <tr><td>عجلة الفأرة</td><td>تقريب وإبعاد الكاميرا الخارجية</td></tr>
+        <tr><td>O</td><td>فتح وإغلاق الأبواب</td></tr>
+        <tr><td>L</td><td>الأنوار: تلقائي ← تشغيل ← إطفاء</td></tr>
+        <tr><td>F</td><td>تبديل الدفع الرباعي / الخلفي</td></tr>
+        <tr><td>R</td><td>إعادة السيارة إلى أقرب تقاطع</td></tr>
+        <tr><td>Esc</td><td>القائمة</td></tr>
+      </table>
+      <p class="sub">يدعم أذرع الألعاب القياسية (Standard Gamepad): العصا اليسرى للتوجيه، RT للوقود، LT للفرامل، A لفرامل اليد.</p>
+    </div>
+
+    <div style="margin-top:12px"><button class="btn" data-act="back">رجوع</button></div>
+  </div>
+</div>
+
+<div id="pause" class="screen">
+  <div class="panel">
+    <h2 style="color:#d4af37;margin:0 0 12px">متوقف مؤقتاً</h2>
+    <button class="btn primary" data-act="resume">متابعة القيادة</button>
+    <button class="btn" data-act="settings">الإعدادات</button>
+    <button class="btn" data-act="changecar">تغيير السيارة</button>
+    <button class="btn" data-act="menu">القائمة الرئيسية</button>
+  </div>
+</div>
+
+<div id="hud">
+  <div id="fps" class="hudbox" style="display:none;padding:4px 8px">FPS 0</div>
+  <div id="infoBox" class="hudbox">
+    <div id="carName"></div>
+    <div id="modeTxt"></div>
+    <div id="weatherTxt"></div>
+    <div id="timeTxt"></div>
+    <div id="lightTxt"></div>
+    <div id="camTxt"></div>
+  </div>
+  <div id="speedBox" class="hudbox">
+    <div><span id="spd">0</span><span id="spdUnit">كم/س</span></div>
+    <div id="gear">N</div>
+    <div id="rpmWrap"><div id="rpmBar"></div></div>
+    <div id="rpmTxt">0 RPM</div>
+  </div>
+  <div id="ctrlHint" class="hudbox">W تسارع · S فرامل · A/D توجيه · Space يد · C كاميرا · O أبواب · L أنوار · F دفع · Esc قائمة</div>
+</div>
+
+<div id="err"></div>
+<script type="module" src="./game.js"></script>
+</body>
+</html>
