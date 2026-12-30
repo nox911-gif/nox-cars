@@ -13,7 +13,7 @@
   #gl{position:fixed;inset:0;width:100vw;height:100vh;display:block;touch-action:none}
   .screen{position:fixed;inset:0;display:none;pointer-events:none;z-index:10}
   .screen.show{display:flex}
-  .panel{pointer-events:auto;background:rgba(8,11,16,.86);border:1px solid rgba(212,175,55,.42);border-radius:16px;padding:22px;backdrop-filter:blur(12px);box-shadow:0 16px 48px rgba(0,0,0,.7)}
+  .panel{pointer-events:auto;background:rgba(8,11,16,.84);border:1px solid rgba(212,175,55,.42);border-radius:18px;padding:20px;backdrop-filter:blur(14px);box-shadow:0 20px 56px rgba(0,0,0,.78)}
 
   /* شاشة تدوير الجوال */
   #rotateLock{
@@ -22,33 +22,36 @@
     text-align:center;padding:24px;pointer-events:auto;
   }
   .phone-icon{
-    width:64px;height:110px;border:3px solid #d4af37;border-radius:12px;
-    position:relative;margin-bottom:22px;animation:rotPhone 2s ease-in-out infinite;
+    width:62px;height:106px;border:3px solid #d4af37;border-radius:12px;
+    position:relative;margin-bottom:20px;animation:rotPhone 2s ease-in-out infinite;
     box-shadow:0 0 25px rgba(212,175,55,.25);
   }
-  .phone-icon::after{
-    content:"";position:absolute;bottom:8px;left:50%;transform:translateX(-50%);
-    width:18px;height:3px;background:#d4af37;border-radius:2px;
-  }
-  @keyframes rotPhone{
-    0%,20%{transform:rotate(0deg)}
-    50%,80%{transform:rotate(-90deg)}
-    100%{transform:rotate(0deg)}
-  }
+  .phone-icon::after{content:"";position:absolute;bottom:8px;left:50%;transform:translateX(-50%);width:18px;height:3px;background:#d4af37;border-radius:2px}
+  @keyframes rotPhone{0%,20%{transform:rotate(0deg)}50%,80%{transform:rotate(-90deg)}100%{transform:rotate(0deg)}}
   #rotateLock h2{margin:0 0 8px;color:#d4af37;font-size:24px}
   #rotateLock p{margin:0 0 18px;color:#9aa4b2;font-size:15px;max-width:300px;line-height:1.6}
   @media (pointer:coarse) and (orientation:portrait), (max-width:900px) and (orientation:portrait){
     #rotateLock{display:flex !important}
   }
 
-  #menu{align-items:center;justify-content:center}
-  #menu .panel{width:min(420px,86vw);text-align:center}
-  h1{margin:0 0 6px;font-size:40px;letter-spacing:3px;color:#d4af37;text-shadow:0 0 24px rgba(212,175,55,.35)}
-  .sub{color:#9aa4b2;font-size:14px;margin:0 0 16px;line-height:1.6}
-  .btn{display:block;width:100%;margin:9px 0;padding:11px 14px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#eef1f5;font-size:15px;cursor:pointer;font-family:inherit;transition:.15s}
+  /* شاشة البداية المطورة */
+  #menu{align-items:center;justify-content:flex-start;padding-inline-start:min(4vw,40px)}
+  #menu .panel{width:min(410px,86vw);text-align:center}
+  h1{margin:0 0 4px;font-size:38px;letter-spacing:3px;color:#d4af37;text-shadow:0 0 24px rgba(212,175,55,.4)}
+  .sub{color:#9aa4b2;font-size:13px;margin:0 0 14px}
+  .mini-label{font-size:11px;color:#d4af37;text-align:start;margin:10px 0 4px;font-weight:700}
+  .chip-row{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+  .chip{
+    flex:1;min-width:60px;padding:7px 6px;border-radius:9px;
+    border:1px solid rgba(255,255,255,.15);background:rgba(255,255,255,.06);
+    color:#dfe5ec;font-size:12px;cursor:pointer;font-family:inherit;transition:.15s;
+  }
+  .chip.on{background:rgba(212,175,55,.26);border-color:#d4af37;color:#ffd866;font-weight:700}
+
+  .btn{display:block;width:100%;margin:8px 0;padding:11px 14px;border-radius:11px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.07);color:#eef1f5;font-size:15px;cursor:pointer;font-family:inherit;transition:.15s}
   .btn:hover{background:rgba(212,175,55,.18);border-color:#d4af37}
   .btn:active{transform:scale(.98)}
-  .btn.primary{background:linear-gradient(135deg,#d4af37,#b99322);color:#111;border-color:#e8c755;font-weight:700}
+  .btn.primary{background:linear-gradient(135deg,#d4af37,#b99322);color:#111;border-color:#e8c755;font-weight:800}
 
   #showroom{pointer-events:none}
   #showroom .side{pointer-events:auto;position:absolute;top:0;bottom:0;inset-inline-start:0;width:min(310px,44vw);overflow:auto;background:rgba(8,11,16,.88);border-inline-end:1px solid rgba(212,175,55,.32);padding:14px;backdrop-filter:blur(10px)}
@@ -94,7 +97,7 @@
   #ctrlHint{bottom:16px;inset-inline-end:16px;font-size:12px;color:#b2bac7;background:rgba(6,9,13,.6);padding:7px 11px;border-radius:10px;direction:rtl}
   #fps{top:12px;inset-inline-start:12px;font-size:12px;color:#9aa4b2;font-variant-numeric:tabular-nums}
 
-  /* أزرار التحكم باللمس للجوال (الوضع الأفقي) */
+  /* أزرار التحكم باللمس للجوال */
   #touchControls{position:fixed;inset:0;pointer-events:none;display:none;z-index:6}
   body.touch #touchControls.active{display:block}
   body.touch #ctrlHint{display:none}
@@ -105,7 +108,7 @@
   .t-group{position:absolute;bottom:16px;display:flex;gap:12px;pointer-events:auto;align-items:flex-end}
   .t-left{inset-inline-end:16px}
   .t-right{inset-inline-start:16px}
-  .t-top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:7px;pointer-events:auto}
+  .t-top{position:absolute;top:12px;left:50%;transform:translateX(-50%);display:flex;gap:6px;pointer-events:auto;flex-wrap:wrap;justify-content:center;max-width:60vw}
   .tbtn{
     width:68px;height:68px;border-radius:16px;
     background:rgba(10,14,20,.66);border:1.5px solid rgba(212,175,55,.45);
@@ -120,7 +123,7 @@
   .tbtn.brk{border-color:rgba(231,76,60,.7);background:rgba(48,18,18,.68)}
   .tbtn.brk.on{background:rgba(231,76,60,.55)}
   .tbtn.hb{width:54px;height:54px;font-size:12px;border-color:rgba(241,196,15,.65)}
-  .tbtn.mini{width:auto;height:34px;padding:0 10px;font-size:11px;border-radius:9px}
+  .tbtn.mini{width:auto;height:32px;padding:0 9px;font-size:11px;border-radius:9px}
 
   #loading{align-items:center;justify-content:center;flex-direction:column;background:#05070a;pointer-events:auto;z-index:20}
   #loading.show{display:flex}
@@ -132,7 +135,7 @@
 <body>
 <canvas id="gl"></canvas>
 
-<!-- شاشة إجبار تدوير الجوال بالعرض -->
+<!-- شاشة تدوير الجوال بالعرض -->
 <div id="rotateLock">
   <div class="phone-icon"></div>
   <h2>اقلب الشاشة بالعرض</h2>
@@ -142,14 +145,32 @@
 
 <div id="loading" class="screen show">
   <div class="t">NOX CARS</div>
-  <div class="s">جاري تحميل محافظة ثادق والمواتر…</div>
+  <div class="s">جاري تحميل العالم والمواتر…</div>
 </div>
 
+<!-- شاشة البداية المطورة -->
 <div id="menu" class="screen">
   <div class="panel">
     <h1>NOX CARS</h1>
-    <p class="sub">محاكي قيادة واقعي · محافظة ثادق ومزارع المحمل والنفود</p>
-    <button class="btn primary" data-act="select">دخول محافظة ثادق</button>
+    <p class="sub">محاكي قيادة واقعي · سيارات منحوتة وشعارات ثلاثية الأبعاد</p>
+
+    <div class="mini-label">اختر الماب:</div>
+    <div class="chip-row" id="menuMaps">
+      <button class="chip on" data-map="thadiq">محافظة ثادق</button>
+      <button class="chip" data-map="dunes">النفود الذهبي</button>
+      <button class="chip" data-map="highway">الطريق السريع</button>
+    </div>
+
+    <div class="mini-label">الوقت (ليل / نهار):</div>
+    <div class="chip-row" id="menuTimes">
+      <button class="chip" data-hour="5.5">فجر</button>
+      <button class="chip" data-hour="10">صباح</button>
+      <button class="chip on" data-hour="16.5">عصر</button>
+      <button class="chip" data-hour="18.2">مغرب</button>
+      <button class="chip" data-hour="22.5">ليل</button>
+    </div>
+
+    <button class="btn primary" data-act="select">دخول اللعبة</button>
     <button class="btn" data-act="showroom">معرض المواتر</button>
     <button class="btn" data-act="settings">الإعدادات</button>
   </div>
@@ -171,15 +192,22 @@
 <div id="settings" class="screen">
   <div class="panel">
     <div class="tabs">
-      <button class="tab on" data-tab="gfx">الجرافيكس</button>
+      <button class="tab on" data-tab="gfx">العالم والجرافيكس</button>
       <button class="tab" data-tab="snd">الصوت</button>
       <button class="tab" data-tab="ctl">التحكم</button>
     </div>
 
     <div data-pane="gfx">
+      <div class="row">الماب الحالي
+        <select id="mapSel">
+          <option value="thadiq" selected>محافظة ثادق (المحمل)</option>
+          <option value="dunes">النفود الذهبي (تطعيس)</option>
+          <option value="highway">الطريق السريع والمدينة</option>
+        </select>
+      </div>
       <div class="row">جودة الرسوميات
         <select id="qSel">
-          <option value="low">منخفضة (للأجهزة الضعيفة)</option>
+          <option value="low">منخفضة</option>
           <option value="medium">متوسطة</option>
           <option value="high" selected>عالية</option>
           <option value="ultra">فائقة</option>
@@ -187,16 +215,16 @@
       </div>
       <div class="row">الطقس
         <select id="wSel">
-          <option value="clear">صافٍ (جو نجد)</option>
+          <option value="clear">صافٍ</option>
           <option value="cloudy">غائم</option>
           <option value="rain">مطر (وسم)</option>
           <option value="fog">ضباب</option>
         </select>
       </div>
-      <div class="row">وقت اليوم
+      <div class="row">نظام الوقت
         <select id="tSel">
-          <option value="auto">تلقائي</option>
-          <option value="manual">يدوي</option>
+          <option value="auto">تلقائي (متحرك)</option>
+          <option value="manual" selected>يدوي (ثابت)</option>
         </select>
       </div>
       <div class="row">الساعة <input type="range" id="hourR" min="0" max="24" step="0.25" value="16.5"><span id="hourTxt">16:30</span></div>
@@ -220,8 +248,8 @@
         <tr><td>A / ←  ·  D / →</td><td>التوجيه يساراً ويميناً</td></tr>
         <tr><td>Space</td><td>فرامل اليد (جلنط)</td></tr>
         <tr><td>C</td><td>تبديل زاوية الكاميرا</td></tr>
-        <tr><td>O / L / F / R</td><td>الأبواب / الأنوار / الدبل / إعادة للدوار</td></tr>
-        <tr><td>Esc</td><td>إيقاف مؤقت</td></tr>
+        <tr><td>N</td><td>تبديل سريع (نهار / ليل)</td></tr>
+        <tr><td>O / L / F / R</td><td>الأبواب / الأنوار / الدبل / إعادة</td></tr>
       </table>
     </div>
 
@@ -233,7 +261,7 @@
   <div class="panel">
     <h2 style="color:#d4af37;margin:0 0 12px">متوقف مؤقتاً</h2>
     <button class="btn primary" data-act="resume">متابعة القيادة</button>
-    <button class="btn" data-act="settings">الإعدادات</button>
+    <button class="btn" data-act="settings">الإعدادات والماب</button>
     <button class="btn" data-act="changecar">تغيير الموتر</button>
     <button class="btn" data-act="menu">القائمة الرئيسية</button>
   </div>
@@ -256,17 +284,18 @@
     <div id="rpmWrap"><div id="rpmBar"></div></div>
     <div id="rpmTxt">0 RPM</div>
   </div>
-  <div id="ctrlHint" class="hudbox">W بنزين · S فرامل · A/D توجيه · Space جلنط · C كاميرا · O أبواب · L أنوار · F دبل · R الدوار</div>
+  <div id="ctrlHint" class="hudbox">W بنزين · S فرامل · A/D توجيه · Space جلنط · C كاميرا · N ليل/نهار · O أبواب · L أنوار · F دبل · R إعادة</div>
 </div>
 
 <div id="touchControls">
   <div class="t-top">
     <button class="tbtn mini" id="tPause">☰</button>
     <button class="tbtn mini" id="tCam">كاميرا</button>
+    <button class="tbtn mini" id="tDayNight">ليل/نهار</button>
     <button class="tbtn mini" id="tLight">أنوار</button>
     <button class="tbtn mini" id="tDoor">أبواب</button>
     <button class="tbtn mini" id="tAwd">دبل</button>
-    <button class="tbtn mini" id="tReset">الدوار</button>
+    <button class="tbtn mini" id="tReset">إعادة</button>
   </div>
   <div class="t-group t-right">
     <button class="tbtn" data-tkey="left">◀</button>
