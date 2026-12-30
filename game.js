@@ -19,42 +19,57 @@ function mulberry32(a) {
 const rand = mulberry32(20261230);
 window.addEventListener('error', (e) => { $('err').textContent = 'خطأ: ' + (e.message || e); });
 
-// ============ settings & constants ============
-const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 820;
+// ============ mobile orientation lock & device detection ============
+const isTouchDevice = ('ontouchstart' in window) || navigator.maxTouchPoints > 0 || window.innerWidth <= 900;
 const settings = {
   quality: isTouchDevice ? 'medium' : 'high',
-  timeMode: 'auto', fog: 1, steerSens: 1, orbitSens: 1,
-  master: 0.8, engine: 0.8, fx: 0.6, fps: false,
+  timeMode: 'auto', fog: 1, steerSens: 1.05, orbitSens: 1,
+  master: 0.8, engine: 0.85, fx: 0.65, fps: false,
   touchUI: isTouchDevice
 };
 if (isTouchDevice) document.body.classList.add('touch');
 
+function isPortraitBlocked() {
+  return isTouchDevice && window.innerHeight > window.innerWidth;
+}
+$('btnForceLandscape').onclick = async () => {
+  try {
+    if (document.documentElement.requestFullscreen && !document.fullscreenElement) {
+      await document.documentElement.requestFullscreen();
+    }
+    if (screen.orientation && screen.orientation.lock) {
+      await screen.orientation.lock('landscape');
+    }
+  } catch (e) {}
+  resize();
+};
+
 const QUALITY = {
-  low:    { pr: 0.75, shadow: 1024, aniso: 1,  shadows: false },
-  medium: { pr: 1,    shadow: 1024, aniso: 4,  shadows: true },
+  low:    { pr: 0.8,  shadow: 1024, aniso: 1,  shadows: false },
+  medium: { pr: 1.15, shadow: 1024, aniso: 4,  shadows: true },
   high:   { pr: 1.5,  shadow: 2048, aniso: 8,  shadows: true },
   ultra:  { pr: 2,    shadow: 4096, aniso: 16, shadows: true }
 };
 const WEATHER = {
-  clear:  { fog: 0.00022, cloud: 0.2,  rain: 0, wet: 0,    sunK: 1.05, turb: 3,  dark: 0 },
-  cloudy: { fog: 0.00055, cloud: 0.9,  rain: 0, wet: 0,    sunK: 0.5,  turb: 7,  dark: 0.15 },
-  rain:   { fog: 0.0011,  cloud: 1,    rain: 1, wet: 1,    sunK: 0.28, turb: 9,  dark: 0.35 },
-  fog:    { fog: 0.0065,  cloud: 0.35, rain: 0, wet: 0.25, sunK: 0.35, turb: 12, dark: 0.2 }
+  clear:  { fog: 0.00020, cloud: 0.18, rain: 0, wet: 0,    sunK: 1.08, turb: 2.8, dark: 0 },
+  cloudy: { fog: 0.00055, cloud: 0.9,  rain: 0, wet: 0,    sunK: 0.5,  turb: 7,   dark: 0.15 },
+  rain:   { fog: 0.0011,  cloud: 1,    rain: 1, wet: 1,    sunK: 0.28, turb: 9,   dark: 0.35 },
+  fog:    { fog: 0.0062,  cloud: 0.35, rain: 0, wet: 0.25, sunK: 0.35, turb: 12,  dark: 0.2 }
 };
-const WEATHER_AR = { clear: 'صافٍ', cloudy: 'غائم', rain: 'مطر', fog: 'ضباب' };
+const WEATHER_AR = { clear: 'صافٍ', cloudy: 'غائم', rain: 'مطر (وسم)', fog: 'ضباب' };
 let weather = 'clear';
 const wcur = { ...WEATHER.clear };
 const GEARS = [3.6, 2.25, 1.55, 1.18, 0.94, 0.76];
 const FD = 3.5;
 const IDLE = 800;
 
-// ============ cars (realistic dimensions & proportions) ============
+// ============ cars (ultra-realistic sculpted profiles) ============
 const CARS = [
-  { id: 'camry', name: 'تويوتا كامري', cls: 'سيدان', color: '#e9edf2', L: 4.88, W: 1.84, H: 1.44, cg: 0.16, bt: 0.80, cab: [-0.22, 0.18], rake: [0.62, 0.48], trunk: 0.08, R: 0.33, wb: 2.82, steerMax: 0.56, mass: 1480, torque: 260, hp: 203, topKmh: 215, Iz: 2550, brakeG: 1.0, awd: false, eng: 0.92, extras: ['spoiler', 'grille_wide', 'led_bar'] },
-  { id: 'hilux', name: 'تويوتا هايلوكس', cls: 'بيك أب', color: '#d4d8dd', L: 5.32, W: 1.88, H: 1.82, cg: 0.27, bt: 0.98, cab: [-0.04, 0.20], rake: [0.18, 0.26], trunk: -0.02, bed: true, R: 0.37, wb: 3.08, steerMax: 0.54, mass: 2020, torque: 450, hp: 204, topKmh: 185, Iz: 4100, brakeG: 0.88, awd: true, eng: 0.65, extras: ['rollbar', 'bullbar', 'chrome_mirrors'] },
-  { id: 'bahbahani', name: 'بهبهاني', cls: 'كلاسيك دفع رباعي', color: '#8f1d21', L: 5.10, W: 1.98, H: 1.94, cg: 0.26, bt: 1.04, cab: [-0.40, 0.24], rake: [0.10, 0.16], trunk: 0.02, R: 0.38, wb: 3.02, steerMax: 0.52, mass: 2350, torque: 490, hp: 290, topKmh: 180, Iz: 4700, brakeG: 0.86, awd: true, eng: 0.78, extras: ['chrome', 'rack', 'chrome_mirrors'] },
-  { id: 'landcruiser', name: 'تويوتا لاندكروزر', cls: 'دفع رباعي فاخر', color: '#f2ede4', L: 4.98, W: 1.98, H: 1.95, cg: 0.28, bt: 1.06, cab: [-0.42, 0.26], rake: [0.12, 0.20], trunk: 0.02, R: 0.40, wb: 2.85, steerMax: 0.52, mass: 2560, torque: 650, hp: 409, topKmh: 205, Iz: 5100, brakeG: 0.90, awd: true, eng: 0.72, extras: ['chrome', 'rack', 'spare', 'chrome_mirrors', 'led_bar'] },
-  { id: 'shas', name: 'تويوتا شاص', cls: 'بيك أب صحراوي', color: '#cbb589', L: 5.05, W: 1.88, H: 1.96, cg: 0.32, bt: 1.04, cab: [0.04, 0.24], rake: [0.06, 0.10], trunk: -0.02, bed: true, R: 0.39, wb: 3.16, steerMax: 0.54, mass: 2180, torque: 430, hp: 228, topKmh: 175, Iz: 4400, brakeG: 0.85, awd: true, eng: 0.76, extras: ['snorkel', 'roundlights', 'bullbar', 'spare'] }
+  { id: 'shas', name: 'تويوتا شاص', cls: 'بيك أب صحراوي', color: '#cbb589', L: 5.05, W: 1.88, H: 1.96, cg: 0.33, bt: 1.04, cab: [0.04, 0.24], rake: [0.06, 0.10], trunk: -0.02, bed: true, R: 0.40, wb: 3.16, steerMax: 0.54, mass: 2180, torque: 450, hp: 228, topKmh: 180, Iz: 4400, brakeG: 0.88, awd: true, eng: 0.78, extras: ['snorkel', 'roundlights', 'bullbar', 'spare', 'winch'] },
+  { id: 'landcruiser', name: 'تويوتا لاندكروزر', cls: 'دفع رباعي فاخر', color: '#f3efe6', L: 4.98, W: 1.98, H: 1.95, cg: 0.28, bt: 1.06, cab: [-0.42, 0.26], rake: [0.14, 0.22], trunk: 0.02, R: 0.40, wb: 2.85, steerMax: 0.52, mass: 2560, torque: 650, hp: 409, topKmh: 210, Iz: 5100, brakeG: 0.92, awd: true, eng: 0.72, extras: ['chrome', 'rack', 'spare', 'chrome_mirrors', 'led_bar'] },
+  { id: 'hilux', name: 'تويوتا هايلوكس', cls: 'بيك أب غمارتين', color: '#e6eaef', L: 5.32, W: 1.88, H: 1.82, cg: 0.27, bt: 0.98, cab: [-0.04, 0.20], rake: [0.20, 0.28], trunk: -0.02, bed: true, R: 0.38, wb: 3.08, steerMax: 0.54, mass: 2020, torque: 460, hp: 204, topKmh: 190, Iz: 4100, brakeG: 0.90, awd: true, eng: 0.65, extras: ['rollbar', 'bullbar', 'chrome_mirrors', 'led_bar'] },
+  { id: 'camry', name: 'تويوتا كامري', cls: 'سيدان سبورت', color: '#eef2f6', L: 4.88, W: 1.84, H: 1.44, cg: 0.16, bt: 0.80, cab: [-0.22, 0.18], rake: [0.64, 0.50], trunk: 0.08, R: 0.33, wb: 2.82, steerMax: 0.56, mass: 1480, torque: 270, hp: 203, topKmh: 220, Iz: 2550, brakeG: 1.02, awd: false, eng: 0.92, extras: ['spoiler', 'grille_wide', 'led_bar', 'dual_exhaust'] },
+  { id: 'bahbahani', name: 'بهبهاني 454', cls: 'كلاسيك دفع رباعي', color: '#8f1d21', L: 5.12, W: 1.98, H: 1.94, cg: 0.26, bt: 1.04, cab: [-0.40, 0.24], rake: [0.10, 0.16], trunk: 0.02, R: 0.38, wb: 3.02, steerMax: 0.52, mass: 2350, torque: 520, hp: 310, topKmh: 185, Iz: 4700, brakeG: 0.88, awd: true, eng: 0.82, extras: ['chrome', 'rack', 'chrome_mirrors', 'dual_exhaust'] }
 ];
 let selectedCar = 0;
 let carColor = null;
@@ -64,7 +79,7 @@ const canvas = $('gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
 renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.12;
+renderer.toneMappingExposure = 1.14;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const pmrem = new THREE.PMREMGenerator(renderer);
@@ -85,17 +100,16 @@ function setSkyUniforms(s, sunVec, turb) {
   const u = s.material.uniforms;
   u.sunPosition.value.copy(sunVec);
   u.turbidity.value = turb;
-  u.rayleigh.value = 1.4;
+  u.rayleigh.value = 1.45;
   u.mieCoefficient.value = 0.005;
   u.mieDirectionalG.value = 0.82;
 }
 
-// lights
 const sunTarget = new THREE.Object3D();
-const sun = new THREE.DirectionalLight(0xffffff, 3.2);
+const sun = new THREE.DirectionalLight(0xffffff, 3.3);
 sun.castShadow = true;
 sun.shadow.mapSize.set(2048, 2048);
-Object.assign(sun.shadow.camera, { left: -120, right: 120, top: 120, bottom: -120, near: 10, far: 850 });
+Object.assign(sun.shadow.camera, { left: -130, right: 130, top: 130, bottom: -130, near: 10, far: 850 });
 sun.shadow.camera.updateProjectionMatrix();
 sun.shadow.bias = -0.0004;
 sun.shadow.normalBias = 0.03;
@@ -103,57 +117,105 @@ sun.target = sunTarget;
 world.add(sun, sunTarget);
 const moon = new THREE.DirectionalLight(0x9fb8ff, 0.25);
 world.add(moon);
-const hemi = new THREE.HemisphereLight(0xc2dcff, 0x7a6a52, 0.78);
+const hemi = new THREE.HemisphereLight(0xc6e0ff, 0x8a7558, 0.82);
 world.add(hemi);
 
-// ============ terrain ============
+// ============ THADIQ TERRAIN (Wadi, Red/Gold Dunes, Town Basin) ============
+function wadiDepth(x, z) {
+  // شعيب ثادق يمر من الشمال الغربي إلى الجنوب الشرقي حول البلدة
+  const wadiCurve = z - (Math.sin(x * 0.0045) * 160 + 260);
+  const d = Math.abs(wadiCurve);
+  return -2.4 * (1 - smooth(12, 42, d)) * smooth(120, 260, Math.hypot(x, z));
+}
+
 function terrainH(x, z) {
   const box = Math.max(Math.abs(x), Math.abs(z));
   const r = Math.hypot(x, z);
-  const dk = smooth(740, 900, box);
-  let h = dk * (Math.sin(x * 0.011 + Math.sin(z * 0.007) * 2.2) * 5.5 + Math.sin(z * 0.017 + x * 0.005) * 3.2 + Math.sin((x - z) * 0.031) * 1.2);
-  const mk = smooth(1500, 2100, r);
-  h += mk * (Math.abs(Math.sin(x * 0.0017 + 1.3) * Math.cos(z * 0.0021 - 0.4)) * 180 + Math.abs(Math.sin((x + z) * 0.0009)) * 60 + 25);
-  let f = 1;
-  if (Math.abs(x) > 700) f = Math.min(f, smooth(14, 26, Math.abs(z)));
-  if (Math.abs(z) > 700) f = Math.min(f, smooth(14, 26, Math.abs(x)));
-  return h * f;
+  // منطقة البلدة والمزارع منبسطة نسبياً مع مجرى الشعيب
+  const dk = smooth(680, 880, box);
+  let dunes = dk * (
+    Math.sin(x * 0.010 + Math.sin(z * 0.0065) * 2.4) * 7.5 +
+    Math.sin(z * 0.015 + x * 0.005) * 4.2 +
+    Math.abs(Math.sin((x - z) * 0.024)) * 2.4
+  );
+  // جبال طويق / المرتفعات الصخرية البعيدة
+  const mk = smooth(1550, 2200, r);
+  const ridges = mk * (
+    Math.abs(Math.sin(x * 0.0016 + 1.1) * Math.cos(z * 0.002 - 0.5)) * 170 +
+    Math.abs(Math.sin((x + z) * 0.0009)) * 65 + 22
+  );
+  // تمهيد الطرق السريعة خارج البلدة
+  let roadFlatten = 1;
+  if (Math.abs(x) > 650) roadFlatten = Math.min(roadFlatten, smooth(14, 28, Math.abs(z)));
+  if (Math.abs(z) > 650) roadFlatten = Math.min(roadFlatten, smooth(14, 28, Math.abs(x)));
+  // تمهيد الدوار الرئيسي
+  const centerFlat = smooth(45, 95, r);
+  return (dunes + ridges) * roadFlatten * centerFlat + wadiDepth(x, z) * roadFlatten * centerFlat;
 }
 
 function sandTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 512;
   const g = c.getContext('2d');
-  g.fillStyle = '#d9bd8a'; g.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 12000; i++) {
-    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,244,210,0.12)' : 'rgba(115,78,34,0.12)';
+  g.fillStyle = '#dec089'; g.fillRect(0, 0, 512, 512);
+  // تموجات رمال النفود
+  g.strokeStyle = 'rgba(185,140,78,0.18)'; g.lineWidth = 2;
+  for (let y = 0; y < 512; y += 14) {
+    g.beginPath();
+    for (let x = 0; x <= 512; x += 16) g.lineTo(x, y + Math.sin(x * 0.05 + y) * 3);
+    g.stroke();
+  }
+  for (let i = 0; i < 14000; i++) {
+    g.fillStyle = Math.random() < 0.5 ? 'rgba(255,246,215,0.13)' : 'rgba(120,82,36,0.13)';
     g.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
   }
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
-  t.repeat.set(4800 / 9, 4800 / 9);
+  t.repeat.set(4800 / 10, 4800 / 10);
   return t;
 }
-function facadeTexture() {
+
+function mudFacadeTexture() {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d');
-  g.fillStyle = '#f3efe6'; g.fillRect(0, 0, 256, 256);
-  for (let y = 24; y < 220; y += 48) {
-    for (let x = 16; x < 240; x += 40) {
-      g.fillStyle = Math.random() > 0.25 ? '#1c2d42' : '#2c4866';
-      g.fillRect(x, y, 24, 30);
+  g.fillStyle = '#d6be96'; g.fillRect(0, 0, 256, 256);
+  // زخارف نجدية مثلثية (فُرج) ونوافذ تراثية
+  g.fillStyle = '#8b6f47';
+  for (let x = 16; x < 240; x += 32) {
+    g.beginPath(); g.moveTo(x, 22); g.lineTo(x + 12, 8); g.lineTo(x + 24, 22); g.fill();
+  }
+  g.fillStyle = '#3b2c1d';
+  for (let y = 48; y < 220; y += 56) {
+    for (let x = 24; x < 230; x += 52) {
+      g.fillRect(x, y, 16, 26);
     }
   }
-  g.fillStyle = '#b9ad93'; g.fillRect(0, 236, 256, 20);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   t.wrapS = t.wrapT = THREE.RepeatWrapping;
   return t;
 }
-const sandTex = sandTexture(); sandTex.anisotropy = 8;
-const facadeTex = facadeTexture();
 
-const SIZE = 4800, SEG = 280;
+function modernFacadeTexture() {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = '#f2ede2'; g.fillRect(0, 0, 256, 256);
+  for (let y = 26; y < 220; y += 50) {
+    for (let x = 18; x < 238; x += 44) {
+      g.fillStyle = '#1e3148'; g.fillRect(x, y, 26, 30);
+    }
+  }
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  t.wrapS = t.wrapT = THREE.RepeatWrapping;
+  return t;
+}
+
+const sandTex = sandTexture(); sandTex.anisotropy = 8;
+const mudTex = mudFacadeTexture();
+const modTex = modernFacadeTexture();
+
+const SIZE = 4800, SEG = 300;
 const groundGeo = new THREE.PlaneGeometry(SIZE, SIZE, SEG, SEG);
 groundGeo.rotateX(-Math.PI / 2);
 {
@@ -161,16 +223,18 @@ groundGeo.rotateX(-Math.PI / 2);
   for (let i = 0; i < p.count; i++) p.setY(i, terrainH(p.getX(i), p.getZ(i)));
   groundGeo.computeVertexNormals();
 }
-const groundMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.94 });
+const groundMat = new THREE.MeshStandardMaterial({ map: sandTex, roughness: 0.93 });
 const ground = new THREE.Mesh(groundGeo, groundMat);
 ground.receiveShadow = true; world.add(ground);
 
-// ============ roads ============
+// ============ THADIQ ROADS & ROUNDABOUT ============
 const roads = [];
-const roadMat = new THREE.MeshStandardMaterial({ color: 0x26282c, roughness: 0.78 });
+const roadMat = new THREE.MeshStandardMaterial({ color: 0x282b30, roughness: 0.78 });
 const lineMat = new THREE.MeshStandardMaterial({ color: 0xf4f4f4, roughness: 0.55 });
-const dashGeo = new THREE.BoxGeometry(0.26, 0.025, 3.6);
+const yellowLineMat = new THREE.MeshStandardMaterial({ color: 0xe6b83a, roughness: 0.55 });
+const dashGeo = new THREE.BoxGeometry(0.24, 0.025, 3.6);
 const dashes = [];
+
 function road(cx, cz, sx, sz) {
   roads.push({ x0: cx - sx / 2, x1: cx + sx / 2, z0: cz - sz / 2, z1: cz + sz / 2 });
   const geo = new THREE.PlaneGeometry(sx, sz); geo.rotateX(-Math.PI / 2);
@@ -179,12 +243,19 @@ function road(cx, cz, sx, sz) {
   const len = along === 'x' ? sx : sz;
   for (let t = -len / 2 + 4; t < len / 2 - 4; t += 8) {
     const p = along === 'x' ? cx + t : cz + t;
+    if (Math.hypot(along === 'x' ? p : cx, along === 'x' ? cz : p) < 42) continue; // داخل الدوار
     const mod = ((p % 140) + 140) % 140;
     if (sx <= 30 || sz <= 30 ? true : (mod > 12 && mod < 128)) dashes.push(along === 'x' ? [cx + t, cz] : [cx, cz + t], along);
   }
 }
-for (let k = -5; k <= 5; k++) { road(k * 140, 0, 18, 1400); road(0, k * 140, 1400, 18); }
-road(1500, 0, 1600, 28); road(-1500, 0, 1600, 28); road(0, 1500, 28, 1600); road(0, -1500, 28, 1600);
+
+// شبكة شوارع محافظة ثادق + الطرق الخارجية (طريق الرياض / البير / رغبة)
+for (let k = -4; k <= 4; k++) { road(k * 140, 0, 18, 1260); road(0, k * 140, 1260, 18); }
+road(1480, 0, 1700, 26); // طريق الرياض
+road(-1480, 0, 1700, 26); // طريق رغبة / القصب
+road(0, 1480, 26, 1700); // طريق البير
+road(0, -1480, 26, 1700); // طريق المزارع والنفود
+
 {
   const dashPts = [];
   for (let i = 0; i < dashes.length; i += 2) dashPts.push({ p: dashes[i], along: dashes[i + 1] });
@@ -197,88 +268,181 @@ road(1500, 0, 1600, 28); road(-1500, 0, 1600, 28); road(0, 1500, 28, 1600); road
   });
   world.add(im);
 }
+
 function onRoad(x, z) {
+  if (Math.hypot(x, z) < 38) return true;
   for (const r of roads) if (x > r.x0 && x < r.x1 && z > r.z0 && z < r.z1) return true;
   return false;
 }
 
-// ============ obstacles & city ============
+// ============ THADIQ LANDMARKS & CITY ============
 const obstacles = [];
 const city = new THREE.Group(); world.add(city);
 const whiteMat = new THREE.MeshStandardMaterial({ color: 0xf4f2ec, roughness: 0.6 });
-const PALETTE = ['#e8dcc2', '#d9c39b', '#f1ede4', '#c9b48a', '#e2d3b5'];
+const mudMat = new THREE.MeshStandardMaterial({ color: 0xd3b98e, map: mudTex, roughness: 0.9 });
+const goldMat = new THREE.MeshStandardMaterial({ color: 0xd4af37, metalness: 0.85, roughness: 0.25 });
+const waterMat = new THREE.MeshPhysicalMaterial({ color: 0x1b6b78, roughness: 0.08, metalness: 0.1, clearcoat: 1 });
+const PALETTE = ['#eadec7', '#dcc69e', '#f2eee5', '#cfb88e', '#e4d5b7'];
 
-function addBox(x, z, w, d, h, color, dark) {
+function addBox(x, z, w, d, h, color, isMud) {
   const geo = new THREE.BoxGeometry(w, h, d); geo.translate(0, h / 2, 0);
-  const t = facadeTex.clone(); t.anisotropy = QUALITY[settings.quality].aniso;
+  const t = (isMud ? mudTex : modTex).clone();
+  t.anisotropy = QUALITY[settings.quality].aniso;
   t.repeat.set(Math.max(1, w / 9), Math.max(1, h / 7)); t.needsUpdate = true;
-  const m = new THREE.MeshStandardMaterial({ color, map: dark ? null : t, roughness: 0.82 });
+  const m = new THREE.MeshStandardMaterial({ color, map: t, roughness: isMud ? 0.9 : 0.78 });
   const mesh = new THREE.Mesh(geo, m); mesh.position.set(x, 0, z);
   mesh.castShadow = true; mesh.receiveShadow = true; city.add(mesh);
   obstacles.push({ x0: x - w / 2, x1: x + w / 2, z0: z - d / 2, z1: z + d / 2 });
 }
-const trunkGeo = new THREE.CylinderGeometry(0.2, 0.32, 1, 8); trunkGeo.translate(0, 0.5, 0);
-const frondGeo = new THREE.ConeGeometry(0.5, 4.2, 4); frondGeo.scale(1, 1, 0.35);
-const trunkMat = new THREE.MeshStandardMaterial({ color: 0x7a5a3a, roughness: 0.9 });
-const frondMat = new THREE.MeshStandardMaterial({ color: 0x3f6e2c, roughness: 0.7, side: THREE.DoubleSide });
+
+const trunkGeo = new THREE.CylinderGeometry(0.18, 0.34, 1, 8); trunkGeo.translate(0, 0.5, 0);
+const frondGeo = new THREE.ConeGeometry(0.55, 4.4, 4); frondGeo.scale(1, 1, 0.32);
+const trunkMat = new THREE.MeshStandardMaterial({ color: 0x6e4f32, roughness: 0.92 });
+const frondMat = new THREE.MeshStandardMaterial({ color: 0x356826, roughness: 0.72, side: THREE.DoubleSide });
+
 function palm(x, z, h) {
+  const y0 = Math.max(0, terrainH(x, z));
   const g = new THREE.Group();
   const t = new THREE.Mesh(trunkGeo, trunkMat); t.scale.y = h; t.castShadow = true; g.add(t);
-  for (let i = 0; i < 7; i++) {
-    const f = new THREE.Group(); f.position.y = h; f.rotation.y = (i / 7) * Math.PI * 2 + rand() * 0.3;
-    const m = new THREE.Mesh(frondGeo, frondMat); m.position.set(1.95, -0.7, 0); m.rotation.z = -(Math.PI / 2 + 0.35);
+  for (let i = 0; i < 8; i++) {
+    const f = new THREE.Group(); f.position.y = h; f.rotation.y = (i / 8) * Math.PI * 2 + rand() * 0.25;
+    const m = new THREE.Mesh(frondGeo, frondMat); m.position.set(2.0, -0.7, 0); m.rotation.z = -(Math.PI / 2 + 0.35);
     m.castShadow = true; f.add(m); g.add(f);
   }
-  g.position.set(x, 0, z); city.add(g);
-  obstacles.push({ x0: x - 0.4, x1: x + 0.4, z0: z - 0.4, z1: z + 0.4 });
+  g.position.set(x, y0, z); city.add(g);
+  obstacles.push({ x0: x - 0.38, x1: x + 0.38, z0: z - 0.38, z1: z + 0.38 });
 }
+
+// دوار محافظة ثادق الرئيسي (وسط الماب 0,0)
+function buildThadiqRoundabout() {
+  const asp = new THREE.Mesh(new THREE.CylinderGeometry(36, 36, 0.08, 48), roadMat);
+  asp.position.y = 0.04; asp.receiveShadow = true; city.add(asp);
+
+  const curb = new THREE.Mesh(new THREE.CylinderGeometry(16.5, 17, 0.35, 48), whiteMat);
+  curb.position.y = 0.18; curb.receiveShadow = true; city.add(curb);
+
+  const grass = new THREE.Mesh(new THREE.CylinderGeometry(15.6, 15.6, 0.38, 48), new THREE.MeshStandardMaterial({ color: 0x4b7a34, roughness: 0.9 }));
+  grass.position.y = 0.2; grass.receiveShadow = true; city.add(grass);
+
+  // برج ثادق التراثي في وسط الدوار
+  const base = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.2, 5, 24), mudMat);
+  base.position.y = 2.7; base.castShadow = true; city.add(base);
+  const tower = new THREE.Mesh(new THREE.CylinderGeometry(1.7, 2.8, 12, 24), mudMat);
+  tower.position.y = 10; tower.castShadow = true; city.add(tower);
+  const crown = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 1.8, 1.4, 24), goldMat);
+  crown.position.y = 16.5; city.add(crown);
+
+  // دلة قهوة عربية ذهبية بجانب البرج
+  const dallah = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.3, 3.2, 20), goldMat);
+  dallah.position.set(6, 1.9, 0); dallah.castShadow = true; city.add(dallah);
+
+  obstacles.push({ x0: -16.5, x1: 16.5, z0: -16.5, z1: 16.5 });
+  for (let a = 0; a < Math.PI * 2; a += Math.PI / 4) {
+    palm(Math.cos(a) * 12, Math.sin(a) * 12, 7.5);
+  }
+}
+buildThadiqRoundabout();
+
+// لوحات طرق محافظة ثادق
+function roadSign(x, z, rotY, line1, line2, bg = '#0f4c81') {
+  const c = document.createElement('canvas'); c.width = 512; c.height = 256;
+  const g = c.getContext('2d');
+  g.fillStyle = bg; g.fillRect(0, 0, 512, 256);
+  g.strokeStyle = '#ffffff'; g.lineWidth = 10; g.strokeRect(12, 12, 488, 232);
+  g.fillStyle = '#ffffff'; g.font = 'bold 46px Tahoma, sans-serif'; g.textAlign = 'center';
+  g.fillText(line1, 256, 105);
+  g.font = '32px Tahoma, sans-serif'; g.fillStyle = '#f5d76e';
+  g.fillText(line2, 256, 175);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const board = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.2, 0.15), new THREE.MeshStandardMaterial({ map: tex }));
+  board.position.set(x, 4.6, z); board.rotation.y = rotY; board.castShadow = true;
+  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 4.6, 10), chromeMat);
+  pole.position.set(x, 2.3, z);
+  city.add(board, pole);
+  obstacles.push({ x0: x - 0.3, x1: x + 0.3, z0: z - 0.3, z1: z + 0.3 });
+}
+roadSign(13, -46, 0, 'محافظة ثادق', 'أهلاً بكم في عاصمة المحمل', '#135c36');
+roadSign(-13, 46, Math.PI, 'طريق الرياض السريع', 'الرياض 130 كم ←');
+roadSign(46, 13, Math.PI / 2, 'مزارع المحمل والبلدة التراثية', 'شعيب ثادق ↑');
+roadSign(-46, -13, -Math.PI / 2, 'نفود ثادق (الطعوس)', 'منطقة التطعيس ↑', '#8a5a19');
+
 function wall(x, z, lx, lz, h) {
   const geo = new THREE.BoxGeometry(lx, h, lz); geo.translate(0, h / 2, 0);
-  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcdbd9a, roughness: 0.9 }));
+  const m = new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: 0xcab389, roughness: 0.92 }));
   m.position.set(x, 0, z); m.castShadow = true; m.receiveShadow = true; city.add(m);
   obstacles.push({ x0: x - lx / 2, x1: x + lx / 2, z0: z - lz / 2, z1: z + lz / 2 });
 }
+
+// مزرعة نخيل ثادق (مع بركة ماء ارتوازية)
+function thadiqFarm(cx, cz) {
+  const S = 104, H = 2.6, T = 1.0;
+  wall(cx, cz - S / 2, S, T, H);
+  wall(cx - S / 2, cz, T, S, H);
+  wall(cx + S / 2, cz, T, S, H);
+  const seg = S / 2 - 8;
+  wall(cx - (S / 2 + 8) / 2, cz + S / 2, seg, T, H);
+  wall(cx + (S / 2 + 8) / 2, cz + S / 2, seg, T, H);
+
+  // أرضية زراعية خضراء داخل المزرعة
+  const soil = new THREE.Mesh(new THREE.PlaneGeometry(S - 4, S - 4), new THREE.MeshStandardMaterial({ color: 0x557536, roughness: 1 }));
+  soil.rotation.x = -Math.PI / 2; soil.position.set(cx, 0.04, cz); soil.receiveShadow = true; city.add(soil);
+
+  // بركة ماء (بئر ارتوازي)
+  const poolRim = new THREE.Mesh(new THREE.BoxGeometry(14, 0.7, 14), whiteMat);
+  poolRim.position.set(cx - 24, 0.35, cz - 24); city.add(poolRim);
+  const water = new THREE.Mesh(new THREE.PlaneGeometry(12.6, 12.6), waterMat);
+  water.rotation.x = -Math.PI / 2; water.position.set(cx - 24, 0.65, cz - 24); city.add(water);
+  obstacles.push({ x0: cx - 31, x1: cx - 17, z0: cz - 31, z1: cz - 17 });
+
+  // استراحة المزرعة
+  addBox(cx + 24, cz - 24, 15, 11, 4.5, '#f2eadc', true);
+
+  // صفوف نخيل منتظمة
+  for (let px = -34; px <= 34; px += 17) {
+    for (let pz = -10; pz <= 36; pz += 15) {
+      palm(cx + px, cz + pz, 6.5 + rand() * 3.5);
+    }
+  }
+}
+
+// حي البلدة التراثية في ثادق (بيوت طين نجدية)
+function heritageDistrict(cx, cz) {
+  for (let k = 0; k < 5; k++) {
+    const w = 14 + rand() * 14, d = 14 + rand() * 14, h = 5 + rand() * 5;
+    const x = cx + (rand() - 0.5) * 75, z = cz + (rand() - 0.5) * 75;
+    addBox(x, z, w, d, h, '#d7be93', true);
+  }
+  palm(cx, cz, 8);
+}
+
 function buildings(cx, cz) {
   const n = 1 + Math.floor(rand() * 3);
   for (let k = 0; k < n; k++) {
-    const w = 16 + rand() * 26, d = 16 + rand() * 26;
-    const h = 10 + Math.pow(rand(), 1.6) * 60 + (Math.hypot(cx, cz) < 300 ? 25 * rand() : 0);
-    const x = cx + (rand() - 0.5) * (110 - w), z = cz + (rand() - 0.5) * (110 - d);
+    const w = 16 + rand() * 22, d = 16 + rand() * 22;
+    const h = 8 + Math.pow(rand(), 1.8) * 26;
+    const x = cx + (rand() - 0.5) * (104 - w), z = cz + (rand() - 0.5) * (104 - d);
     addBox(x, z, w, d, h, PALETTE[Math.floor(rand() * PALETTE.length)], false);
   }
 }
-function compound(cx, cz) {
-  const S = 96, H = 3.2, T = 1.2;
-  wall(cx, cz - S / 2, S, T, H); wall(cx - S / 2, cz, T, S, H); wall(cx + S / 2, cz, T, S, H);
-  const seg = S / 2 - 7;
-  wall(cx - (S / 2 + 7) / 2, cz + S / 2, seg, T, H); wall(cx + (S / 2 + 7) / 2, cz + S / 2, seg, T, H);
-  addBox(cx - 20, cz - 20, 14, 12, 6, '#f3ecdf', true);
-  addBox(cx + 18, cz - 16, 14, 12, 6, '#f3ecdf', true);
-  addBox(cx - 6, cz + 20, 14, 12, 6, '#f3ecdf', true);
-  palm(cx + 28, cz + 26, 7); palm(cx - 30, cz + 30, 6.5);
-}
-function park(cx, cz) {
-  const g = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), new THREE.MeshStandardMaterial({ color: 0x6f8f4a, roughness: 1 }));
-  g.rotation.x = -Math.PI / 2; g.position.set(cx, 0.04, cz); g.receiveShadow = true; city.add(g);
-  for (let i = 0; i < 5; i++) palm(cx + (rand() - 0.5) * 90, cz + (rand() - 0.5) * 90, 6 + rand() * 3);
-}
+
 function mosque(cx, cz) {
-  addBox(cx, cz, 30, 30, 7, '#f4f2ec', true);
+  addBox(cx, cz, 30, 30, 7.5, '#f4f2ec', true);
   const dome = new THREE.Mesh(new THREE.SphereGeometry(9, 32, 16, 0, Math.PI * 2, 0, Math.PI / 2), whiteMat);
-  dome.position.set(cx, 7, cz); dome.castShadow = true; city.add(dome);
-  for (const [sx, sz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+  dome.position.set(cx, 7.5, cz); dome.castShadow = true; city.add(dome);
+  for (const [sx, sz] of [[-1, -1], [1, -1]]) {
     const mx = cx + sx * 17, mz = cz + sz * 17;
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.4, 40, 16), whiteMat);
-    shaft.position.set(mx, 20, mz); shaft.castShadow = true; city.add(shaft);
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(1.0, 1.35, 36, 16), whiteMat);
+    shaft.position.set(mx, 18, mz); shaft.castShadow = true; city.add(shaft);
     obstacles.push({ x0: mx - 1.4, x1: mx + 1.4, z0: mz - 1.4, z1: mz + 1.4 });
   }
 }
+
 function fuelStation(x, z) {
   const canopy = new THREE.Mesh(new THREE.BoxGeometry(16, 0.6, 16), whiteMat);
   canopy.position.set(x, 6.2, z); canopy.castShadow = true; city.add(canopy);
-  const stripe = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.2, 16.2), new THREE.MeshStandardMaterial({ color: 0xb3261e }));
+  const stripe = new THREE.Mesh(new THREE.BoxGeometry(16.2, 0.22, 16.2), new THREE.MeshStandardMaterial({ color: 0x0f7a43 }));
   stripe.position.set(x, 6.55, z); city.add(stripe);
-  const pumpMat = new THREE.MeshStandardMaterial({ color: 0xb3261e, roughness: 0.5 });
+  const pumpMat = new THREE.MeshStandardMaterial({ color: 0x0f7a43, roughness: 0.45 });
   for (const sx of [-7, 7]) for (const sz of [-7, 7]) {
     const p = new THREE.Mesh(new THREE.BoxGeometry(0.5, 6, 0.5), whiteMat);
     p.position.set(x + sx, 3, z + sz); p.castShadow = true; city.add(p);
@@ -291,36 +455,40 @@ function fuelStation(x, z) {
   }
 }
 
-const stations = [[-3, -3], [3, 3], [3, -2], [-2, 2]];
-const mosqueCell = [1, 2];
-for (let i = -5; i <= 4; i++) for (let j = -5; j <= 4; j++) {
+// توزيع أحياء ومزارع محافظة ثادق
+const stations = [[-2, -2], [2, 2], [3, -1]];
+for (let i = -4; i <= 3; i++) for (let j = -4; j <= 3; j++) {
   const x0 = i * 140, z0 = j * 140, cx = x0 + 70, cz = z0 + 70;
-  if (i === mosqueCell[0] && j === mosqueCell[1]) { mosque(cx, cz); continue; }
+  if (Math.hypot(cx, cz) < 85) continue; // ترك مساحة للدوار
+  if (i === 1 && j === 1) { mosque(cx, cz); continue; }
   if (stations.some(([a, b]) => a === i && b === j)) { fuelStation(x0 + 30, z0 + 30); buildings(cx + 20, cz); continue; }
-  const roll = rand();
-  if (roll < 0.12) { compound(cx, cz); continue; }
-  if (roll < 0.2) { park(cx, cz); continue; }
+  // الجهة الشمالية والغربية مزارع نخيل كثيفة، والوسط بلدة تراثية ومباني حديثة
+  if ((i <= -2 || j <= -2) && rand() < 0.65) { thadiqFarm(cx, cz); continue; }
+  if (Math.abs(i) <= 1 && Math.abs(j) <= 1 && rand() < 0.55) { heritageDistrict(cx, cz); continue; }
   buildings(cx, cz);
 }
 
-for (let k = 0; k < 40; k++) {
-  const x = (rand() * 2 - 1) * 2000, z = (rand() * 2 - 1) * 2000;
-  if (Math.max(Math.abs(x), Math.abs(z)) < 760) continue;
-  if ((Math.abs(x) > 690 && Math.abs(z) < 32) || (Math.abs(z) > 690 && Math.abs(x) < 32)) continue;
-  palm(x, z, 6 + rand() * 4);
+// واحات نخيل في شعيب ثادق والصحراء المحيطة
+for (let k = 0; k < 70; k++) {
+  const x = (rand() * 2 - 1) * 1900, z = (rand() * 2 - 1) * 1900;
+  if (Math.max(Math.abs(x), Math.abs(z)) < 680) continue;
+  if ((Math.abs(x) > 640 && Math.abs(z) < 30) || (Math.abs(z) > 640 && Math.abs(x) < 30)) continue;
+  palm(x, z, 6 + rand() * 4.5);
 }
+
+// صخور الشعيب والجبال
 {
-  const rockGeo = new THREE.DodecahedronGeometry(1, 0);
-  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8a7158, roughness: 0.95, flatShading: true });
-  const N = 450;
+  const rockGeo = new THREE.DodecahedronGeometry(1, 1);
+  const rockMat = new THREE.MeshStandardMaterial({ color: 0x8e7458, roughness: 0.94, flatShading: true });
+  const N = 500;
   const rocks = new THREE.InstancedMesh(rockGeo, rockMat, N);
   rocks.castShadow = true; rocks.receiveShadow = true;
   const dm = new THREE.Object3D(); let placed = 0;
   while (placed < N) {
-    const x = (rand() * 2 - 1) * 2250, z = (rand() * 2 - 1) * 2250;
-    if (Math.max(Math.abs(x), Math.abs(z)) < 760) continue;
-    if ((Math.abs(x) > 690 && Math.abs(z) < 32) || (Math.abs(z) > 690 && Math.abs(x) < 32)) continue;
-    const s = 0.6 + rand() * rand() * 4;
+    const x = (rand() * 2 - 1) * 2200, z = (rand() * 2 - 1) * 2200;
+    if (Math.max(Math.abs(x), Math.abs(z)) < 680) continue;
+    if ((Math.abs(x) > 640 && Math.abs(z) < 30) || (Math.abs(z) > 640 && Math.abs(x) < 30)) continue;
+    const s = 0.6 + rand() * rand() * 4.2;
     dm.position.set(x, terrainH(x, z) + s * 0.2, z);
     dm.rotation.set(rand() * 3, rand() * 3, rand() * 3);
     dm.scale.set(s * (0.8 + rand() * 0.6), s * (0.5 + rand() * 0.4), s * (0.8 + rand() * 0.6));
@@ -400,28 +568,79 @@ function updateParts(dt) {
   }
 }
 
-// ============ REALISTIC SMOOTH CAR & FIXED WHEELS ============
-const tyreMat = new THREE.MeshStandardMaterial({ color: 0x181818, roughness: 0.88, metalness: 0.05 });
-const rimMat = new THREE.MeshStandardMaterial({ color: 0xd5dbe3, metalness: 0.96, roughness: 0.16 });
-const chromeMat = new THREE.MeshStandardMaterial({ color: 0xedf1f7, metalness: 1.0, roughness: 0.1 });
-const discMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, metalness: 0.78, roughness: 0.35 });
-const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb01e1e, roughness: 0.4, metalness: 0.3 });
-const darkMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.65, metalness: 0.25 });
-const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x0a1420, metalness: 0.15, roughness: 0.02, transparent: true, opacity: 0.46, clearcoat: 1.0, envMapIntensity: 1.8 });
-const leatherMat = new THREE.MeshStandardMaterial({ color: 0x3b2a1e, roughness: 0.72 });
+// ============ ULTRA-REALISTIC SCULPTED CARS ============
+const tyreMat = new THREE.MeshStandardMaterial({ color: 0x171717, roughness: 0.88, metalness: 0.05 });
+const rimMat = new THREE.MeshStandardMaterial({ color: 0xd9dfe7, metalness: 0.96, roughness: 0.15 });
+const chromeMat = new THREE.MeshStandardMaterial({ color: 0xf0f4fa, metalness: 1.0, roughness: 0.08 });
+const discMat = new THREE.MeshStandardMaterial({ color: 0x4b5058, metalness: 0.8, roughness: 0.32 });
+const caliperMat = new THREE.MeshStandardMaterial({ color: 0xb81d1d, roughness: 0.38, metalness: 0.3 });
+const darkMat = new THREE.MeshStandardMaterial({ color: 0x14161a, roughness: 0.62, metalness: 0.25 });
+const glassMat = new THREE.MeshPhysicalMaterial({ color: 0x09131e, metalness: 0.18, roughness: 0.02, transparent: true, opacity: 0.45, clearcoat: 1.0, envMapIntensity: 1.9 });
+const leatherMat = new THREE.MeshStandardMaterial({ color: 0x4a3222, roughness: 0.7 });
 
-function extrudeZ(shape, depth, bevel) {
-  const g = new THREE.ExtrudeGeometry(shape, {
-    depth, bevelEnabled: bevel > 0, bevelThickness: bevel, bevelSize: bevel,
-    bevelSegments: 6, curveSegments: 24
-  });
-  g.translate(0, 0, -depth / 2);
-  g.rotateY(Math.PI / 2); // shape.x -> -Z (المقدمة باتجاه -Z)
-  g.computeVertexNormals();
-  return g;
+// بناء هيكل ناعم ثلاثي الأبعاد مقوّس العرض (Sculpted Lofted Mesh) بدون أي حواف مربعة
+function buildSculptedBody(stations, segsZ = 36, segsU = 28) {
+  // stations: مصفوفة من { z, yBot, yTop, wBot, wMid, wTop } مرتبة من الخلف (+Z) للأمام (-Z)
+  const positions = [];
+  const indices = [];
+  const nS = stations.length;
+
+  // استيفاء ناعم بين المحطات الطولية
+  const zArr = stations.map(s => s.z);
+  const sampleStation = (t) => {
+    const f = t * (nS - 1);
+    const i = Math.min(nS - 2, Math.floor(f));
+    const u = f - i;
+    const s = u * u * (3 - 2 * u); // smoothstep لنعومة الانتقال
+    const a = stations[i], b = stations[i + 1];
+    return {
+      z: lerp(a.z, b.z, u),
+      yBot: lerp(a.yBot, b.yBot, s),
+      yTop: lerp(a.yTop, b.yTop, s),
+      wBot: lerp(a.wBot, b.wBot, s),
+      wMid: lerp(a.wMid, b.wMid, s),
+      wTop: lerp(a.wTop, b.wTop, s),
+    };
+  };
+
+  for (let iz = 0; iz <= segsZ; iz++) {
+    const st = sampleStation(iz / segsZ);
+    for (let iu = 0; iu <= segsU; iu++) {
+      const ang = (iu / segsU) * Math.PI * 2; // مقطع عرضي مقوّس مغلق
+      const sx = Math.sin(ang);
+      const cy = Math.cos(ang); // +1 أعلى السطح، -1 أسفل الهيكل
+      let y, w;
+      if (cy >= 0) {
+        const k = Math.pow(cy, 0.72); // تقوّس السقف والكبوت
+        y = lerp((st.yBot + st.yTop) * 0.5, st.yTop, k);
+        w = lerp(st.wMid, st.wTop, k);
+      } else {
+        const k = Math.pow(-cy, 0.75);
+        y = lerp((st.yBot + st.yTop) * 0.5, st.yBot, k);
+        w = lerp(st.wMid, st.wBot, k);
+      }
+      const x = sx * w * Math.pow(Math.max(0, 1 - Math.pow(cy, 2.6)), 0.28);
+      positions.push(x, y, st.z);
+    }
+  }
+
+  const ring = segsU + 1;
+  for (let iz = 0; iz < segsZ; iz++) {
+    for (let iu = 0; iu < segsU; iu++) {
+      const a = iz * ring + iu;
+      const b = a + 1;
+      const c = (iz + 1) * ring + iu;
+      const d = c + 1;
+      indices.push(a, c, b, b, c, d);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setIndex(indices);
+  geo.computeVertexNormals();
+  return geo;
 }
 
-// إصلاح الكفرات جذرياً: دوران الكفر حول محور X (الأمام/الخلف)، والتفاف الدركسون حول محور Y
 function tyreGeom(R, w) {
   const r0 = R * 0.64;
   const pts = [
@@ -435,59 +654,45 @@ function tyreGeom(R, w) {
     new THREE.Vector2(r0, w)
   ];
   const g = new THREE.LatheGeometry(pts, 36);
-  g.rotateZ(Math.PI / 2); // محور الإطار أصبح محور X (الكفر واقف بشكل صحيح على الأرض)
+  g.rotateZ(Math.PI / 2);
   g.computeVertexNormals();
   return g;
 }
 
 function buildWheel(R, offroad) {
   const pivot = new THREE.Group();
-  const steer = new THREE.Group(); // يلتف حول Y (يمين/يسار)
-  const spin = new THREE.Group();  // يدور حول X (دوران مع السرعة)
-  pivot.add(steer);
-  steer.add(spin);
+  const steer = new THREE.Group();
+  const spin = new THREE.Group();
+  pivot.add(steer); steer.add(spin);
 
-  const w = offroad ? 0.135 : 0.115;
-  // الإطار المطاطي
+  const w = offroad ? 0.14 : 0.115;
   const tyre = new THREE.Mesh(tyreGeom(R, w), tyreMat);
-  tyre.castShadow = true;
-  tyre.receiveShadow = true;
-  spin.add(tyre);
+  tyre.castShadow = true; tyre.receiveShadow = true; spin.add(tyre);
 
-  // الجنط الداخلي
   const rimCyl = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.64, R * 0.64, w * 1.68, 32), darkMat);
-  rimCyl.rotation.z = Math.PI / 2;
-  spin.add(rimCyl);
+  rimCyl.rotation.z = Math.PI / 2; spin.add(rimCyl);
 
-  // حافة الجنط الخارجية
   const rimRing = new THREE.Mesh(new THREE.TorusGeometry(R * 0.61, 0.022, 12, 36), rimMat);
   rimRing.rotation.y = Math.PI / 2;
-  const ringLeft = rimRing.clone(); ringLeft.position.x = -w * 0.85;
-  const ringRight = rimRing.clone(); ringRight.position.x = w * 0.85;
-  spin.add(ringLeft, ringRight);
+  const rL = rimRing.clone(); rL.position.x = -w * 0.85;
+  const rR = rimRing.clone(); rR.position.x = w * 0.85;
+  spin.add(rL, rR);
 
-  // الأذرع (Spokes)
   const spokes = offroad ? 6 : 10;
   for (let k = 0; k < spokes; k++) {
     const a = (k / spokes) * Math.PI * 2;
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(w * 1.75, R * 0.56, offroad ? 0.055 : 0.032), rimMat);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(w * 1.75, R * 0.56, offroad ? 0.055 : 0.03), rimMat);
     sp.position.set(0, Math.sin(a) * R * 0.28, Math.cos(a) * R * 0.28);
-    sp.rotation.x = -a;
-    spin.add(sp);
+    sp.rotation.x = -a; spin.add(sp);
   }
 
-  // مركز الجنط (Hub cap)
   const hub = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.18, R * 0.2, w * 1.88, 20), chromeMat);
-  hub.rotation.z = Math.PI / 2;
-  spin.add(hub);
+  hub.rotation.z = Math.PI / 2; spin.add(hub);
 
-  // الهوب والكاليبر داخل الجنط
   const disc = new THREE.Mesh(new THREE.CylinderGeometry(R * 0.45, R * 0.45, 0.035, 24), discMat);
-  disc.rotation.z = Math.PI / 2;
-  steer.add(disc);
+  disc.rotation.z = Math.PI / 2; steer.add(disc);
   const cal = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.14, 0.1), caliperMat);
-  cal.position.set(0, R * 0.28, -R * 0.25);
-  steer.add(cal);
+  cal.position.set(0, R * 0.28, -R * 0.25); steer.add(cal);
 
   return { pivot, steer, spin };
 }
@@ -495,188 +700,205 @@ function buildWheel(R, offroad) {
 function buildCar(s) {
   const g = new THREE.Group();
   const L = s.L, W = s.W, hl = L / 2, cg = s.cg, bt = s.bt, H = s.H;
-  const cx0 = s.cab[0] * L, cx1 = s.cab[1] * L, rr = s.rake[0], rf = s.rake[1];
+  const cx0 = -s.cab[1] * L, cx1 = -s.cab[0] * L; // إحداثيات Z للكابينة (-Z للأمام، +Z للخلف)
   const bodyMat = new THREE.MeshPhysicalMaterial({
-    color: s.color, metalness: 0.48, roughness: 0.22,
-    clearcoat: 1.0, clearcoatRoughness: 0.04, envMapIntensity: 1.45
+    color: s.color, metalness: 0.48, roughness: 0.20,
+    clearcoat: 1.0, clearcoatRoughness: 0.035, envMapIntensity: 1.5
   });
-  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0.45 });
-  const tailMat = new THREE.MeshStandardMaterial({ color: 0x990000, emissive: 0xff1e1e, emissiveIntensity: 0.45 });
+  const headMat = new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0xfff4d6, emissiveIntensity: 0.5 });
+  const tailMat = new THREE.MeshStandardMaterial({ color: 0x990000, emissive: 0xff1e1e, emissiveIntensity: 0.5 });
   const drlMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  // هيكل سفلي ناعم جداً بمنحنيات (بدون حواف صندوقية)
-  const body = new THREE.Shape();
-  body.moveTo(-hl + 0.18, cg);
-  body.lineTo(hl - 0.22, cg);
-  body.quadraticCurveTo(hl + 0.02, cg, hl + 0.02, cg + 0.22);
-  body.lineTo(hl, bt - 0.14);
-  body.quadraticCurveTo(hl - 0.02, bt + 0.02, hl - 0.32, bt);
-  body.lineTo(cx1, bt + 0.02);
-  body.lineTo(cx0, bt + 0.02);
-  body.lineTo(-hl + 0.18, bt + s.trunk);
-  body.quadraticCurveTo(-hl, bt + s.trunk - 0.02, -hl, bt + s.trunk - 0.22);
-  body.lineTo(-hl, cg + 0.2);
-  body.quadraticCurveTo(-hl, cg, -hl + 0.18, cg);
-  const bodyMesh = new THREE.Mesh(extrudeZ(body, W - 0.18, 0.09), bodyMat);
-  bodyMesh.castShadow = true; bodyMesh.receiveShadow = true;
-  g.add(bodyMesh);
+  // 1. نحت الهيكل الرئيسي بانسيابية واقعية جداً
+  const bodyStations = [
+    { z: hl,        yBot: cg + 0.08, yTop: bt + s.trunk - 0.06, wBot: W * 0.44, wMid: W * 0.48, wTop: W * 0.44 },
+    { z: hl - 0.25, yBot: cg,        yTop: bt + s.trunk,        wBot: W * 0.48, wMid: W * 0.51, wTop: W * 0.47 },
+    { z: cx1,       yBot: cg,        yTop: bt + 0.02,           wBot: W * 0.49, wMid: W * 0.52, wTop: W * 0.48 },
+    { z: cx0,       yBot: cg,        yTop: bt + 0.03,           wBot: W * 0.49, wMid: W * 0.52, wTop: W * 0.48 },
+    { z: -hl + 0.35,yBot: cg,        yTop: bt - 0.04,           wBot: W * 0.48, wMid: W * 0.51, wTop: W * 0.46 },
+    { z: -hl,       yBot: cg + 0.06, yTop: bt - 0.14,           wBot: W * 0.43, wMid: W * 0.47, wTop: W * 0.42 },
+  ];
+  const mainBody = new THREE.Mesh(buildSculptedBody(bodyStations, 40, 32), bodyMat);
+  mainBody.castShadow = true; mainBody.receiveShadow = true;
+  g.add(mainBody);
 
-  // كبينة زجاجية ناعمة ومنحنية
-  const gs = new THREE.Shape();
-  gs.moveTo(cx0 - 0.02, bt - 0.01);
-  gs.quadraticCurveTo(cx0 + rr * 0.4, H - 0.12, cx0 + rr + 0.04, H - 0.07);
-  gs.lineTo(cx1 - rf - 0.04, H - 0.07);
-  gs.quadraticCurveTo(cx1 - rf * 0.35, H - 0.1, cx1 + 0.02, bt - 0.01);
-  gs.closePath();
-  g.add(new THREE.Mesh(extrudeZ(gs, W * 0.85, 0.045), glassMat));
+  // 2. نحت الكابينة الزجاجية والسقف المنحني
+  const cabStations = [
+    { z: cx1,            yBot: bt - 0.02, yTop: bt + 0.02, wBot: W * 0.47, wMid: W * 0.47, wTop: W * 0.45 },
+    { z: cx1 - s.rake[0],yBot: bt - 0.02, yTop: H - 0.04,  wBot: W * 0.46, wMid: W * 0.44, wTop: W * 0.39 },
+    { z: cx0 + s.rake[1],yBot: bt - 0.02, yTop: H - 0.03,  wBot: W * 0.46, wMid: W * 0.44, wTop: W * 0.39 },
+    { z: cx0,            yBot: bt - 0.02, yTop: bt + 0.02, wBot: W * 0.47, wMid: W * 0.47, wTop: W * 0.45 },
+  ];
+  const cabinGlass = new THREE.Mesh(buildSculptedBody(cabStations, 28, 28), glassMat);
+  g.add(cabinGlass);
 
-  // سقف منحني
-  const rs = new THREE.Shape();
-  rs.moveTo(cx0 + rr, H - 0.08);
-  rs.quadraticCurveTo((cx0 + cx1) / 2, H + 0.04, cx1 - rf, H - 0.08);
-  rs.lineTo(cx1 - rf, H - 0.01);
-  rs.quadraticCurveTo((cx0 + cx1) / 2, H + 0.08, cx0 + rr, H - 0.01);
-  rs.closePath();
-  const roof = new THREE.Mesh(extrudeZ(rs, W - 0.22, 0.04), bodyMat);
-  roof.castShadow = true; g.add(roof);
+  // سقف معدني انسيابي فوق الزجاج
+  const roofStations = [
+    { z: cx1 - s.rake[0] + 0.02, yBot: H - 0.07, yTop: H - 0.04, wBot: W * 0.41, wMid: W * 0.41, wTop: W * 0.38 },
+    { z: (cx0 + cx1) * 0.5,      yBot: H - 0.05, yTop: H + 0.01, wBot: W * 0.41, wMid: W * 0.41, wTop: W * 0.38 },
+    { z: cx0 + s.rake[1] - 0.02, yBot: H - 0.07, yTop: H - 0.04, wBot: W * 0.41, wMid: W * 0.41, wTop: W * 0.38 },
+  ];
+  const roofMesh = new THREE.Mesh(buildSculptedBody(roofStations, 18, 24), bodyMat);
+  roofMesh.castShadow = true; g.add(roofMesh);
 
-  // أقواس رفارف بارزة فوق الكفرات الأربعة
-  const tw = W / 2 - 0.09, hz = s.wb / 2;
-  const archGeo = new THREE.TorusGeometry(s.R + 0.07, 0.055, 10, 24, Math.PI);
+  // 3. أقواس الرفارف والعتبات الجانبية (Side Steps)
+  const tw = W / 2 - 0.08, hz = s.wb / 2;
+  const archGeo = new THREE.TorusGeometry(s.R + 0.07, 0.055, 12, 28, Math.PI);
   for (const [lx, lz] of [[-tw, -hz], [tw, -hz], [-tw, hz], [tw, hz]]) {
     const arch = new THREE.Mesh(archGeo, s.id === 'camry' ? bodyMat : darkMat);
     arch.rotation.y = Math.PI / 2;
-    arch.position.set(lx + (lx < 0 ? -0.02 : 0.02), s.R + 0.03, lz);
+    arch.position.set(lx + (lx < 0 ? -0.02 : 0.02), s.R + 0.02, lz);
     g.add(arch);
   }
+  if (s.id !== 'camry') {
+    for (const sx of [-1, 1]) {
+      const step = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, s.wb * 0.62), chromeMat);
+      step.position.set(sx * (W / 2 + 0.02), cg + 0.04, 0);
+      g.add(step);
+    }
+  }
 
-  // مرايا جانبية
-  const mirZ = -cx1 + 0.3;
+  // 4. مرايا جانبية بمرآة عاكسة
+  const mirZ = cx0 + 0.25;
   const mMat = s.extras.includes('chrome_mirrors') ? chromeMat : bodyMat;
   for (const sx of [-1, 1]) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.11, 0.12), mMat);
-    m.position.set(sx * (W / 2 + 0.07), bt + 0.18, mirZ);
+    const m = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.12, 0.13), mMat);
+    m.position.set(sx * (W / 2 + 0.07), bt + 0.16, mirZ);
     m.castShadow = true; g.add(m);
   }
 
-  // صدامات وشبك أمامي
+  // 5. الواجهة الأمامية والشبك والصدامات
   const bmpMat = s.extras.includes('chrome') ? chromeMat : darkMat;
-  const fBump = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.24, 0.22), bmpMat);
-  fBump.position.set(0, cg + 0.15, -hl - 0.02); fBump.castShadow = true; g.add(fBump);
-  const rBump = new THREE.Mesh(new THREE.BoxGeometry(W + 0.02, 0.24, 0.20), bmpMat);
-  rBump.position.set(0, cg + 0.16, hl + 0.02); rBump.castShadow = true; g.add(rBump);
+  const fBump = new THREE.Mesh(new THREE.BoxGeometry(W * 0.96, 0.22, 0.2), bmpMat);
+  fBump.position.set(0, cg + 0.14, -hl - 0.01); fBump.castShadow = true; g.add(fBump);
+  const rBump = new THREE.Mesh(new THREE.BoxGeometry(W * 0.96, 0.22, 0.2), bmpMat);
+  rBump.position.set(0, cg + 0.15, hl + 0.01); rBump.castShadow = true; g.add(rBump);
 
   const grilleH = s.id === 'camry' ? 0.24 : (bt - cg) * 0.48;
-  const grilleW = s.extras.includes('grille_wide') ? W * 0.78 : W * 0.62;
-  const grille = new THREE.Mesh(new THREE.BoxGeometry(grilleW, grilleH, 0.08), s.extras.includes('chrome') ? chromeMat : darkMat);
-  grille.position.set(0, cg + (bt - cg) * 0.56, -hl + 0.03); g.add(grille);
+  const grilleW = s.extras.includes('grille_wide') ? W * 0.76 : W * 0.58;
+  const grille = new THREE.Mesh(new THREE.BoxGeometry(grilleW, grilleH, 0.07), darkMat);
+  grille.position.set(0, cg + (bt - cg) * 0.54, -hl + 0.01); g.add(grille);
+  // شرائح كروم أفقية داخل الشبك
+  for (let gy = -grilleH * 0.35; gy <= grilleH * 0.35; gy += grilleH * 0.23) {
+    const slat = new THREE.Mesh(new THREE.BoxGeometry(grilleW * 0.94, 0.018, 0.08), s.extras.includes('chrome') ? chromeMat : rimMat);
+    slat.position.set(0, cg + (bt - cg) * 0.54 + gy, -hl + 0.015); g.add(slat);
+  }
 
   // لوحات أرقام سعودية
-  const plateMat = new THREE.MeshStandardMaterial({ color: 0xf6f6f6, roughness: 0.4 });
-  const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.02), plateMat);
-  fPlate.position.set(0, cg + 0.18, -hl - 0.13); g.add(fPlate);
-  const rPlate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.02), plateMat);
-  rPlate.position.set(0, cg + 0.22, hl + 0.13); g.add(rPlate);
+  const plateMat = new THREE.MeshStandardMaterial({ color: 0xf8f8f8, roughness: 0.35 });
+  const fPlate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.11, 0.02), plateMat);
+  fPlate.position.set(0, cg + 0.16, -hl - 0.115); g.add(fPlate);
+  const rPlate = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.11, 0.02), plateMat);
+  rPlate.position.set(0, cg + 0.2, hl + 0.115); g.add(rPlate);
 
-  // حوض البيك أب (هايلوكس وشاص)
+  // 6. حوض البيك أب (شاص وهايلوكس)
   if (s.bed) {
-    const bedZ0 = -cx0, bedZ1 = hl, bedLen = bedZ1 - bedZ0;
+    const bedZ0 = cx1, bedZ1 = hl - 0.05, bedLen = bedZ1 - bedZ0;
     for (const sx of [-1, 1]) {
-      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.48, bedLen), bodyMat);
-      rail.position.set(sx * (W / 2 - 0.045), bt - 0.02, (bedZ0 + bedZ1) / 2);
+      const rail = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.44, bedLen), bodyMat);
+      rail.position.set(sx * (W / 2 - 0.05), bt + 0.04, (bedZ0 + bedZ1) / 2);
       rail.castShadow = true; g.add(rail);
     }
-    const tail = new THREE.Mesh(new THREE.BoxGeometry(W * 0.94, 0.46, 0.08), bodyMat);
-    tail.position.set(0, bt - 0.02, hl - 0.03); g.add(tail);
-    const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(W * 0.9, 0.05, bedLen), darkMat);
-    bedFloor.position.set(0, bt - 0.24, (bedZ0 + bedZ1) / 2); g.add(bedFloor);
+    const tail = new THREE.Mesh(new THREE.BoxGeometry(W * 0.92, 0.44, 0.08), bodyMat);
+    tail.position.set(0, bt + 0.04, hl - 0.06); g.add(tail);
+    const bedFloor = new THREE.Mesh(new THREE.BoxGeometry(W * 0.88, 0.05, bedLen), darkMat);
+    bedFloor.position.set(0, bt - 0.16, (bedZ0 + bedZ1) / 2); g.add(bedFloor);
   }
 
-  // إضافات خاصة بكل موديل
+  // 7. إضافات خاصة بكل موتر
   if (s.extras.includes('spoiler')) {
-    const sp = new THREE.Mesh(new THREE.BoxGeometry(W * 0.82, 0.05, 0.16), bodyMat);
-    sp.position.set(0, bt + s.trunk + 0.05, hl - 0.14); sp.castShadow = true; g.add(sp);
+    const sp = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, 0.045, 0.15), bodyMat);
+    sp.position.set(0, bt + s.trunk + 0.04, hl - 0.16); sp.castShadow = true; g.add(sp);
+  }
+  if (s.extras.includes('dual_exhaust')) {
+    for (const sx of [-0.55, 0.55]) {
+      const ex = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.18, 16), chromeMat);
+      ex.rotation.x = Math.PI / 2; ex.position.set(sx, cg + 0.08, hl + 0.08); g.add(ex);
+    }
   }
   if (s.extras.includes('rollbar')) {
-    const barZ = -cx0 + 0.18;
-    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, W * 0.86, 12), chromeMat);
-    topBar.rotation.z = Math.PI / 2; topBar.position.set(0, H - 0.05, barZ); g.add(topBar);
+    const barZ = cx1 + 0.15;
+    const topBar = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, W * 0.84, 14), chromeMat);
+    topBar.rotation.z = Math.PI / 2; topBar.position.set(0, H - 0.03, barZ); g.add(topBar);
     for (const sx of [-1, 1]) {
-      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.85, 10), chromeMat);
-      leg.position.set(sx * (W * 0.42), bt + 0.35, barZ + 0.22); leg.rotation.x = 0.5; g.add(leg);
+      const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, 0.85, 12), chromeMat);
+      leg.position.set(sx * (W * 0.4), bt + 0.35, barZ + 0.22); leg.rotation.x = 0.5; g.add(leg);
     }
   }
   if (s.extras.includes('bullbar')) {
-    const bb = new THREE.Mesh(new THREE.BoxGeometry(W * 0.65, 0.32, 0.08), darkMat);
-    bb.position.set(0, cg + 0.44, -hl - 0.11); g.add(bb);
+    const bb = new THREE.Mesh(new THREE.BoxGeometry(W * 0.62, 0.34, 0.09), darkMat);
+    bb.position.set(0, cg + 0.42, -hl - 0.09); g.add(bb);
+  }
+  if (s.extras.includes('winch')) {
+    const wn = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.35, 16), chromeMat);
+    wn.rotation.z = Math.PI / 2; wn.position.set(0, cg + 0.26, -hl - 0.11); g.add(wn);
   }
   if (s.extras.includes('snorkel')) {
-    const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 12), darkMat);
-    sn.position.set(W / 2 - 0.02, bt + 0.45, -cx1 + 0.22); sn.rotation.x = 0.18; g.add(sn);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.14), darkMat);
-    cap.position.set(W / 2 - 0.02, H - 0.04, -cx1 + 0.32); g.add(cap);
+    const sn = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.05, 14), darkMat);
+    sn.position.set(W / 2 - 0.02, bt + 0.46, cx0 + 0.2); sn.rotation.x = 0.16; g.add(sn);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.1, 0.15), darkMat);
+    cap.position.set(W / 2 - 0.02, H - 0.02, cx0 + 0.3); g.add(cap);
   }
   if (s.extras.includes('rack')) {
-    const len = (cx1 - cx0) * 0.78, zc = -(cx0 + cx1) / 2;
-    for (const sx of [-0.62, 0.62]) {
+    const len = Math.abs(cx1 - cx0) * 0.72, zc = (cx0 + cx1) / 2;
+    for (const sx of [-0.58, 0.58]) {
       const r = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.07, len), darkMat);
-      r.position.set(sx, H + 0.05, zc); g.add(r);
+      r.position.set(sx, H + 0.03, zc); g.add(r);
     }
     for (const dz of [-len / 2.6, 0, len / 2.6]) {
-      const c = new THREE.Mesh(new THREE.BoxGeometry(1.3, 0.04, 0.06), darkMat);
-      c.position.set(0, H + 0.08, zc + dz); g.add(c);
+      const c = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.04, 0.06), darkMat);
+      c.position.set(0, H + 0.06, zc + dz); g.add(c);
     }
   }
 
-  // الداخلية
-  const dashZ = -cx1 + 0.35, seatZ = dashZ + 0.85, wheelZ = dashZ + 0.35;
-  const dash = new THREE.Mesh(new THREE.BoxGeometry(W * 0.84, 0.32, 0.5), darkMat);
-  dash.position.set(0, bt + 0.22, dashZ - 0.1); g.add(dash);
+  // 8. الداخلية والعدادات والدركسون
+  const dashZ = cx0 + 0.32, seatZ = dashZ + 0.85, wheelZ = dashZ + 0.35;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(W * 0.82, 0.3, 0.48), darkMat);
+  dash.position.set(0, bt + 0.2, dashZ - 0.08); g.add(dash);
   for (const sx of [-0.36, 0.36]) {
-    const base = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.12, 0.5), leatherMat);
+    const base = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.12, 0.48), leatherMat);
     base.position.set(sx, bt - 0.02, seatZ);
-    const back = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.65, 0.1), leatherMat);
+    const back = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.65, 0.1), leatherMat);
     back.position.set(sx, bt + 0.3, seatZ + 0.22);
     g.add(base, back);
   }
   if (!s.bed) {
-    const rear = new THREE.Mesh(new THREE.BoxGeometry(W * 0.8, 0.5, 0.45), leatherMat);
-    rear.position.set(0, bt + 0.2, seatZ + 1.0); g.add(rear);
+    const rear = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, 0.48, 0.45), leatherMat);
+    rear.position.set(0, bt + 0.2, seatZ + 0.98); g.add(rear);
   }
 
   const gaugeCanvas = document.createElement('canvas');
   gaugeCanvas.width = 512; gaugeCanvas.height = 256;
   const gaugeTex = new THREE.CanvasTexture(gaugeCanvas);
   gaugeTex.colorSpace = THREE.SRGBColorSpace;
-  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.4, 0.2), new THREE.MeshBasicMaterial({ map: gaugeTex }));
-  screen.position.set(-0.36, bt + 0.42, dashZ - 0.34); screen.rotation.x = -0.35; g.add(screen);
+  const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.19), new THREE.MeshBasicMaterial({ map: gaugeTex }));
+  screen.position.set(-0.36, bt + 0.4, dashZ - 0.32); screen.rotation.x = -0.35; g.add(screen);
 
   const wrap = new THREE.Group();
-  wrap.position.set(-0.36, bt + 0.48, wheelZ); wrap.rotation.x = -0.45;
+  wrap.position.set(-0.36, bt + 0.46, wheelZ); wrap.rotation.x = -0.45;
   const steerWheelSpin = new THREE.Group(); wrap.add(steerWheelSpin);
-  steerWheelSpin.add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 10, 28), leatherMat));
+  steerWheelSpin.add(new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.018, 12, 28), leatherMat));
   for (let k = 0; k < 3; k++) {
     const sp = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.025, 0.02), darkMat);
     sp.rotation.z = (k / 3) * Math.PI; steerWheelSpin.add(sp);
   }
   g.add(wrap);
 
-  // الأبواب
+  // 9. الأبواب
   const doors = [];
-  const doorH = bt - cg + 0.12;
-  const doorLen = 0.88;
-  for (const side of [-1, 1]) for (const pz of [seatZ - 0.5, ...(s.bed ? [] : [seatZ + 0.48])]) {
+  const doorH = bt - cg + 0.12, doorLen = 0.86;
+  for (const side of [-1, 1]) for (const pz of [seatZ - 0.48, ...(s.bed ? [] : [seatZ + 0.46])]) {
     const pivot = new THREE.Group();
     pivot.position.set(side * (W / 2 - 0.01), cg + 0.14, pz);
     const panel = new THREE.Mesh(new THREE.BoxGeometry(0.05, doorH, doorLen), bodyMat);
     panel.position.set(0, doorH / 2, doorLen / 2); panel.castShadow = true; pivot.add(panel);
-    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.18), s.extras.includes('chrome') ? chromeMat : darkMat);
+    const handle = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.045, 0.18), chromeMat);
     handle.position.set(side * 0.035, doorH * 0.68, doorLen * 0.72); pivot.add(handle);
     g.add(pivot);
     doors.push({ pivot, side, open: 0 });
   }
 
-  // الكفرات الأربعة (مصلّحة بالكامل)
+  // 10. الكفرات الأربعة + الكفر الاحتياطي
   const wheels = [];
   const isOffroad = s.id !== 'camry';
   for (const [lx, lz] of [[-tw, -hz], [tw, -hz], [-tw, hz], [tw, hz]]) {
@@ -685,20 +907,19 @@ function buildCar(s) {
     g.add(w.pivot);
     wheels.push({ ...w, lx, lz, front: lz < 0 });
   }
-  // كفر احتياطي خلفي مثبت بشكل صحيح
   if (s.extras.includes('spare')) {
-    const sp = new THREE.Mesh(tyreGeom(s.R * 0.92, 0.12), tyreMat);
-    sp.position.set(0, bt + 0.08, hl + 0.16);
+    const sp = new THREE.Mesh(tyreGeom(s.R * 0.9, 0.12), tyreMat);
+    sp.position.set(0, bt + 0.06, hl + 0.14);
     sp.rotation.y = Math.PI / 2;
     g.add(sp);
   }
 
-  // الإضاءة الأمامية والخلفية (واقعية مع شريط DRL)
-  const lampY = cg + (bt - cg) * 0.62;
+  // 11. المصابيح الأمامية والخلفية
+  const lampY = cg + (bt - cg) * 0.60;
   for (const sx of [-1, 1]) {
     const hd = s.extras.includes('roundlights')
       ? new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.06, 24), headMat)
-      : new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.12, 0.06), headMat);
+      : new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.11, 0.06), headMat);
     if (s.extras.includes('roundlights')) hd.rotation.x = Math.PI / 2;
     hd.position.set(sx * (W / 2 - 0.30), lampY, -hl + 0.01);
     g.add(hd);
@@ -707,15 +928,15 @@ function buildCar(s) {
       drl.position.set(sx * (W / 2 - 0.30), lampY - 0.065, -hl + 0.01);
       g.add(drl);
     }
-    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.12, 0.06), tailMat);
-    tl.position.set(sx * (W / 2 - 0.30), cg + (bt - cg) * 0.68, hl - 0.01);
+    const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.11, 0.06), tailMat);
+    tl.position.set(sx * (W / 2 - 0.30), cg + (bt - cg) * 0.66, hl - 0.01);
     g.add(tl);
   }
   const spots = [];
   for (const sx of [-1, 1]) {
-    const sp = new THREE.SpotLight(0xfff1d6, 0, 115, 0.55, 0.42, 1.4);
+    const sp = new THREE.SpotLight(0xfff1d6, 0, 120, 0.56, 0.42, 1.4);
     sp.position.set(sx * (W / 2 - 0.35), lampY, -hl);
-    sp.target.position.set(sx * (W / 2 - 0.35), 0.25, -hl - 35);
+    sp.target.position.set(sx * (W / 2 - 0.35), 0.25, -hl - 36);
     g.add(sp, sp.target);
     spots.push(sp);
   }
@@ -723,8 +944,8 @@ function buildCar(s) {
   return {
     group: g, wheels, doors, spots, bodyMat, headMat, tailMat, steerWheelSpin,
     gaugeCanvas, gaugeTex,
-    eye: new THREE.Vector3(-0.36, bt + 0.45, seatZ + 0.05),
-    hoodPos: new THREE.Vector3(0, bt + 0.18, -hl + 0.3)
+    eye: new THREE.Vector3(-0.36, bt + 0.44, seatZ + 0.05),
+    hoodPos: new THREE.Vector3(0, bt + 0.16, -hl + 0.32)
   };
 }
 
@@ -738,7 +959,7 @@ function spawnCar(index) {
   world.add(built.group);
   car = {
     spec, ...built,
-    x: 0, z: 0, h: 0, vx: 0, vy: 0, r: 0,
+    x: 0, z: -55, h: 0, vx: 0, vy: 0, r: 0, // يبدأ أمام دوار محافظة ثادق مباشرة
     steer: 0, thr: 0, brk: 0, gear: 0, rpm: IDLE, rev: false, fdrive: 0,
     awd: spec.awd, wheelspin: false, slip: 0, axLong: 0, ayLat: 0, mu: 1, onRoadNow: true,
     groundY: 0, pO: 0, pV: 0, rO: 0, rV: 0,
@@ -773,22 +994,22 @@ function physics(c, dt, inp) {
   if (rev) Fdrive = -Fdrive;
   if (!rev && c.vx > s.topKmh / 3.6) Fdrive = 0;
   if (rev && c.vx < -9.5) Fdrive = 0;
-  const cap = (c.awd ? 1.05 : 0.6) * mu * m * G * 1.1;
+  const cap = (c.awd ? 1.08 : 0.62) * mu * m * G * 1.1;
   let wheelspin = false;
   if (Fdrive > cap) { Fdrive = cap; wheelspin = true; }
   if (Fdrive < -cap) { Fdrive = -cap; wheelspin = true; }
   c.wheelspin = wheelspin;
   c.brk = inp.brk;
   const Fb = inp.brk * s.brakeG * m * G;
-  const delta = c.steer * s.steerMax / (1 + Math.abs(c.vx) * 0.028);
-  const Dr0 = 0.55 * m * G * mu;
+  const delta = c.steer * s.steerMax / (1 + Math.abs(c.vx) * 0.026);
+  const Dr0 = 0.56 * m * G * mu;
   const N = 4, h = dt / N;
   for (let i = 0; i < N; i++) {
     const sgn0 = Math.sign(c.vx);
     const vxa = Math.max(Math.abs(c.vx), 1.0);
     const af = Math.atan2(c.vy + lf * c.r, vxa) - delta;
     const ar = Math.atan2(c.vy - lr * c.r, vxa);
-    const rearMu = (inp.hb ? 0.35 : 1) * (wheelspin ? 0.86 : 1);
+    const rearMu = (inp.hb ? 0.34 : 1) * (wheelspin ? 0.86 : 1);
     const Fyf = -Dr0 * tyre(af);
     const Fyr = -Dr0 * rearMu * tyre(ar);
     const drag = 0.42 * c.vx * Math.abs(c.vx);
@@ -871,7 +1092,7 @@ function onCrash(imp) {
 function updateAudio() {
   if (!actx) return;
   master.gain.setTargetAtTime(settings.master, actx.currentTime, 0.05);
-  const active = state === 'world';
+  const active = state === 'world' && !isPortraitBlocked();
   const freq = (car.rpm / 60) * 2 * car.spec.eng;
   engOsc.frequency.setTargetAtTime(freq, actx.currentTime, 0.03);
   engFilter.frequency.setTargetAtTime(400 + inp.thr * 1400, actx.currentTime, 0.05);
@@ -943,20 +1164,20 @@ function readInput(dt) {
   if (gp && gp.steer !== 0) steerT = gp.steer;
   const sens = settings.steerSens;
   if (gp && gp.steer !== 0) car.steer = steerT;
-  else car.steer = approach(car.steer, steerT, dt * (steerT ? 3.8 : 6.0) * sens);
+  else car.steer = approach(car.steer, steerT, dt * (steerT ? 4.0 : 6.4) * sens);
   const rev = dn && Math.abs(car.vx) < 1.5 && !up && !(gp && gp.thr > 0.05);
   const thrT = rev ? 0.92 : (up ? 1 : (gp ? gp.thr : 0));
-  inp.thr = approach(inp.thr, thrT, dt * 2.6);
+  inp.thr = approach(inp.thr, thrT, dt * 2.8);
   inp.brk = (!rev && dn) ? 1 : (gp ? gp.brk : 0);
   inp.hb = !!(keys.Space || tkeys.hb || (gp && gp.hb));
   inp.rev = rev; car.rev = rev;
 }
 
 // ============ world update ============
-let worldHour = 10, envTimer = 1;
+let worldHour = 16.5, envTimer = 1;
 const sunVec = new THREE.Vector3(1, 0.5, 0.3).normalize();
-const SUNSET = { dayCol: new THREE.Color(0xbfd9ef), nightCol: new THREE.Color(0x0b1019) };
-const warm = new THREE.Color(0xff9d5c), white = new THREE.Color(0xfff3e0);
+const SUNSET = { dayCol: new THREE.Color(0xc5def4), nightCol: new THREE.Color(0x0b1019) };
+const warm = new THREE.Color(0xff9b54), white = new THREE.Color(0xfff3e0);
 const tmpV = new THREE.Vector3(), tmpV2 = new THREE.Vector3();
 let elev = 0;
 
@@ -966,9 +1187,9 @@ function updateSunAndEnv(dt) {
   sunVec.set(Math.cos(th), elev, 0.3).normalize();
   const day = smooth(-0.05, 0.25, elev), dark = wcur.dark;
   sun.color.copy(warm).lerp(white, smooth(0, 0.4, elev));
-  sun.intensity = Math.max(0, smooth(-0.05, 0.12, elev)) * 3.3 * wcur.sunK * (1 - 0.3 * dark);
+  sun.intensity = Math.max(0, smooth(-0.05, 0.12, elev)) * 3.4 * wcur.sunK * (1 - 0.3 * dark);
   moon.intensity = (1 - day) * 0.25;
-  hemi.intensity = lerp(0.16, 0.92, day) * (1 - 0.35 * dark);
+  hemi.intensity = lerp(0.16, 0.95, day) * (1 - 0.35 * dark);
   const fogCol = SUNSET.nightCol.clone().lerp(SUNSET.dayCol, day).lerp(new THREE.Color(0x6e7a88), wcur.dark);
   if (!world.fog) world.fog = new THREE.FogExp2(fogCol, wcur.fog);
   world.fog.color.copy(fogCol); world.fog.density = wcur.fog / settings.fog;
@@ -985,8 +1206,8 @@ function updateSunAndEnv(dt) {
     world.userData.env = rt; world.environment = rt.texture;
   }
   roadMat.roughness = lerp(0.78, 0.28, wcur.wet);
-  roadMat.color.setHex(0x26282c).multiplyScalar(1 - 0.25 * wcur.wet);
-  groundMat.roughness = lerp(0.94, 0.6, wcur.wet);
+  roadMat.color.setHex(0x282b30).multiplyScalar(1 - 0.25 * wcur.wet);
+  groundMat.roughness = lerp(0.93, 0.6, wcur.wet);
 }
 
 function updateWeather(dt) {
@@ -1005,10 +1226,21 @@ function updateWeather(dt) {
   for (const cl of clouds) { cl.position.x += dt * 6; if (cl.position.x > 3000) cl.position.x = -3000; }
 }
 
+function getThadiqAreaName(x, z) {
+  const r = Math.hypot(x, z);
+  if (r < 55) return 'محافظة ثادق · الدوار الرئيسي';
+  if (Math.abs(x) < 160 && Math.abs(z) < 160) return 'البلدة التراثية · ثادق';
+  if ((x < -150 || z < -150) && r < 660) return 'مزارع المحمل والنخيل';
+  if (r < 660) return 'أحياء محافظة ثادق';
+  if (x > 660 && Math.abs(z) < 60) return 'طريق الرياض السريع';
+  if (r > 1500) return 'مرتفعات وجبال المحمل';
+  return 'نفود وشعيب ثادق';
+}
+
 function updateCar(dt) {
   const c = car, s = c.spec;
   c.onRoadNow = onRoad(c.x, c.z);
-  c.mu = (c.onRoadNow ? 1 : 0.65) * (1 - 0.2 * wcur.wet);
+  c.mu = (c.onRoadNow ? 1 : 0.68) * (1 - 0.2 * wcur.wet);
   physics(c, dt, inp);
   const fx = -Math.sin(c.h), fz = -Math.cos(c.h), lx = -Math.cos(c.h), lz = Math.sin(c.h);
   c.x += (fx * c.vx + lx * c.vy) * dt;
@@ -1017,7 +1249,7 @@ function updateCar(dt) {
   collide(c);
   c.x = clamp(c.x, -2330, 2330); c.z = clamp(c.z, -2330, 2330);
 
-  const tw = s.W / 2 - 0.09, hz = s.wb / 2;
+  const tw = s.W / 2 - 0.08, hz = s.wb / 2;
   const gh = [];
   for (const [lx2, lz2] of [[-tw, -hz], [tw, -hz], [-tw, hz], [tw, hz]]) {
     const [wx, wz] = toWorld(c, lx2, lz2); gh.push(terrainH(wx, wz));
@@ -1035,7 +1267,6 @@ function updateCar(dt) {
   c.group.rotation.order = 'YXZ';
   c.group.rotation.set(pitchGeo + c.pO, c.h, rollGeo + c.rO);
 
-  // دوران والتفاف الكفرات بشكل صحيح 100%
   for (const w of c.wheels) {
     w.steer.rotation.y = w.front ? c.steer * s.steerMax : 0;
     w.spin.rotation.x -= (c.vx / s.R) * dt;
@@ -1049,9 +1280,9 @@ function updateCar(dt) {
   }
   const auto = wcur.dark > 0.1 || elev < 0.08;
   const lightsOn = c.lightMode === 1 || (c.lightMode === 0 && auto);
-  for (const sp of c.spots) sp.intensity = approach(sp.intensity, lightsOn ? 75 : 0, dt * 200);
-  c.headMat.emissiveIntensity = lightsOn ? 2.2 : 0.45;
-  c.tailMat.emissiveIntensity = c.brk > 0.05 ? 2.8 : 0.45;
+  for (const sp of c.spots) sp.intensity = approach(sp.intensity, lightsOn ? 80 : 0, dt * 200);
+  c.headMat.emissiveIntensity = lightsOn ? 2.4 : 0.5;
+  c.tailMat.emissiveIntensity = c.brk > 0.05 ? 2.8 : 0.5;
 
   if (!c.onRoadNow && Math.abs(c.vx) > 5) {
     for (const w of c.wheels) {
@@ -1073,9 +1304,8 @@ function updateCar(dt) {
 
 function resetCar() {
   if (!car) return;
-  const kx = Math.round(car.x / 140) * 140, kz = Math.round(car.z / 140) * 140;
-  car.x = clamp(kx, -700, 700); car.z = clamp(kz, -700, 700);
-  car.h = 0; car.vx = 0; car.vy = 0; car.r = 0;
+  car.x = 0; car.z = -55; car.h = 0;
+  car.vx = 0; car.vy = 0; car.r = 0;
 }
 
 function updateCamera(dt) {
@@ -1113,7 +1343,7 @@ show.background = new THREE.Color(0x0b0d12);
 show.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
 const platform = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.6, 0.25, 96), new THREE.MeshStandardMaterial({ color: 0x151820, metalness: 0.65, roughness: 0.22 }));
 platform.position.y = -0.125; platform.receiveShadow = true; show.add(platform);
-const keyLight = new THREE.SpotLight(0xffffff, 110, 40, 0.55, 0.6, 1.2);
+const keyLight = new THREE.SpotLight(0xffffff, 115, 40, 0.55, 0.6, 1.2);
 keyLight.position.set(-5, 8, 6); keyLight.castShadow = true; keyLight.target.position.set(0, 0.5, 0);
 show.add(keyLight, keyLight.target);
 const rimLight = new THREE.DirectionalLight(0x8cb4ff, 1.2);
@@ -1151,6 +1381,7 @@ function resize() {
   showCam.updateProjectionMatrix();
 }
 window.addEventListener('resize', resize);
+window.addEventListener('orientationchange', () => setTimeout(resize, 150));
 
 // ============ states & UI ============
 let state = 'loading', prevState = 'menu';
@@ -1178,12 +1409,12 @@ function buildCarList() {
   CARS.forEach((c, i) => {
     const b = document.createElement('button');
     b.className = 'carbtn' + (i === selectedCar ? ' on' : '');
-    b.innerHTML = `${c.name}<small>${c.cls} · ${c.hp} حصان · ${c.awd ? 'دفع رباعي' : 'دفع خلفي'}</small>`;
+    b.innerHTML = `${c.name}<small>${c.cls} · ${c.hp} حصان · ${c.awd ? 'دبل' : 'خلفي'}</small>`;
     b.onclick = () => { selectedCar = i; setShowCar(i); buildCarList(); buildSpecs(); buildSwatches(); };
     list.appendChild(b);
   });
 }
-const SWATCH = ['#e9edf2', '#1d2b3a', '#8f1d21', '#cbb589', '#2d4a3a', '#b08d3c', '#111316'];
+const SWATCH = ['#cbb589', '#f3efe6', '#e6eaef', '#8f1d21', '#1d2b3a', '#2d4a3a', '#111316'];
 function buildSwatches() {
   const box = $('swatches'); box.innerHTML = '';
   for (const col of SWATCH) {
@@ -1199,13 +1430,12 @@ function buildSpecs() {
   const bar = (v, max) => `<div class="bar"><i style="width:${Math.round(v / max * 100)}%"></i></div>`;
   $('specs').innerHTML = `
     <div class="spec">القوة: ${c.hp} حصان${bar(c.hp, 420)}</div>
-    <div class="spec">عزم الدوران: ${c.torque} نيوتن·متر${bar(c.torque, 700)}</div>
-    <div class="spec">أقصى سرعة: ${c.topKmh} كم/س${bar(c.topKmh, 230)}</div>
-    <div class="spec">الوزن: ${c.mass} كجم${bar(c.mass, 2600)}</div>
-    <div class="spec">الدفع: ${c.awd ? 'رباعي (F للتبديل)' : 'خلفي (F للتبديل)'}</div>`;
+    <div class="spec">العزم: ${c.torque} نيوتن·متر${bar(c.torque, 700)}</div>
+    <div class="spec">السرعة: ${c.topKmh} كم/س${bar(c.topKmh, 230)}</div>
+    <div class="spec">الدفع: ${c.awd ? 'رباعي / دبل (F)' : 'خلفي (F)'}</div>`;
 }
 function updateShowroomUI() {
-  $('shTitle').textContent = 'اختر سيارتك';
+  $('shTitle').textContent = 'اختر موترك';
   $('btnDoors').textContent = (showCar && showCar.doorsTarget) ? 'إغلاق الأبواب' : 'فتح الأبواب';
   buildCarList(); buildSwatches(); buildSpecs();
 }
@@ -1281,8 +1511,9 @@ function updateHUD() {
   $('gear').textContent = c.rev ? 'R' : (Math.abs(c.vx) < 0.3 && inp.thr < 0.05 ? 'N' : `D${c.gear + 1}`);
   $('rpmBar').style.width = `${clamp(c.rpm / 7000, 0, 1) * 100}%`;
   $('rpmTxt').textContent = `${Math.round(c.rpm)} RPM`;
+  $('areaBadge').textContent = getThadiqAreaName(c.x, c.z);
   $('carName').textContent = CARS[selectedCar].name;
-  $('modeTxt').textContent = `الدفع: ${c.awd ? 'رباعي' : 'خلفي'}${c.wheelspin ? ' · انزلاق' : ''}${c.onRoadNow ? '' : ' · رمال'}`;
+  $('modeTxt').textContent = `الدفع: ${c.awd ? 'دبل (رباعي)' : 'خلفي'}${c.wheelspin ? ' · تفحيط' : ''}${c.onRoadNow ? '' : ' · نفود'}`;
   $('weatherTxt').textContent = `الطقس: ${WEATHER_AR[weather]}`;
   const hh = Math.floor(worldHour), mm = Math.round((worldHour - hh) * 60);
   $('timeTxt').textContent = `الوقت: ${String(hh).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
@@ -1312,6 +1543,13 @@ function frame(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   frames++; fpsT += dt;
   if (fpsT > 0.5) { fpsVal = Math.round(frames / fpsT); frames = 0; fpsT = 0; if (settings.fps) $('fps').textContent = `FPS ${fpsVal}`; }
+
+  // إيقاف التحديث إذا كان الجوال في الوضع الطولي
+  if (isPortraitBlocked()) {
+    updateAudio();
+    requestAnimationFrame(frame);
+    return;
+  }
 
   if (state === 'world') {
     if (settings.timeMode === 'auto') worldHour = (worldHour + dt * 0.04) % 24;
